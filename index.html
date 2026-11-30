@@ -339,7 +339,7 @@ function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(
    (c.estado==='DESAPROBADO'&&c.motivo?'<div class="msg e">Motivo: '+esc(c.motivo)+'</div>':'')+
    (c.alertas?'<div class="msg a">'+esc(c.alertas)+'</div>':'')+'<div class="acc">';
   if(c.tieneRx)h+='<button onclick="verRx(&quot;'+c.id+'&quot;)">Ver RX</button>';
-  if(modo==='C'&&c.estado==='BORRADOR')h+='<button onclick="editar(&quot;'+c.id+'&quot;)">Editar</button><button class="p" onclick="enviarB(&quot;'+c.id+'&quot;)">Enviar</button>';
+  if(modo==='C'&&c.estado==='BORRADOR')h+='<button onclick="editar(&quot;'+c.id+'&quot;)">Editar</button><button class="p" onclick="enviarB(&quot;'+c.id+'&quot;)">Enviar</button><button class="r" onclick="eliminarB(&quot;'+c.id+'&quot;)">Eliminar</button>';
   if(modo==='C'&&c.estado==='DESAPROBADO')h+='<button class="p" onclick="editar(&quot;'+c.id+'&quot;)">Corregir y reenviar</button>';
   if(modo==='A'&&!c.noParticipo&&c.estado!=='PRESENTADO')h+='<button class="r" onclick="noPart(&quot;'+c.id+'&quot;)">No participé</button>';
   return h+'</div></div>'}
@@ -352,6 +352,7 @@ function pintarTodos(){var f=g('tFil').value;var l=S.casos.filter(function(c){re
   l.sort(function(a,b){return (b.fpres||b.fecha||'').localeCompare(a.fpres||a.fecha||'')});
   g('tLista').innerHTML=l.length?l.map(function(c){return tarjeta(c,'T')}).join(''):'<div class="card chico">No hay casos.</div>'}
 function enviarB(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c.apellido){editar(id);msg('fMsg','Antes de enviar, tocá "Buscar" para traer los datos desde la HC.','a');return}pedirEnvio(c)}
+function eliminarB(id){if(!confirm('¿Eliminar el borrador '+id+'? No se puede deshacer.'))return;run('eliminarBorrador',[S.tok,id],function(){recargar(pintarCasos)})}
 function noPart(id){if(!confirm('¿Confirmás que no participaste como ayudante en este caso? Se avisa al cirujano y a los jefes.'))return;
   run('noParticipe',[S.tok,id],function(){recargar(pintarCasos)})}
 function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="vista" src="'+u+'"><button class="b" onclick="cerrarModal()">Cerrar</button>')})}
