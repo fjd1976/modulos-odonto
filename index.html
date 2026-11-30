@@ -103,6 +103,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
     <div id="fPac"></div>
     <label>Módulo</label><input type="hidden" id="fMod"><div class="selmod vacio" id="fModBtn" onclick="abrirHoja()"><span id="fModTxt">Elegí el módulo</span><span>&#9662;</span></div>
     <label>Ayudante (opcional)</label><select id="fAyu"></select>
+    <label>Técnico / asistente que ayudó (opcional)</label><select id="fAsi"></select>
     <label>RX (obligatoria)</label>
     <div id="fHc" class="chico"></div>
     <div id="fHcFotos"></div>
@@ -184,15 +185,16 @@ function salirApp(){if(!confirm('¿Salir de la app?'))return;google.script.run.s
 
 // ------------------------------ inicio
 function iniciar(){run('datosIniciales',[S.tok],function(d){
-  S.me=d.nombre;S.rol=d.rol;S.cfg=d.config;S.mods=d.modulos;S.profs=d.profesionales;S.casos=d.casos;
+  S.me=d.nombre;S.rol=d.rol;S.cfg=d.config;S.mods=d.modulos;S.profs=d.profesionales;S.asis=d.asistentes||[];S.casos=d.casos;
   g('vLogin').classList.add('oculto');g('vMain').classList.remove('oculto');
   g('hNom').textContent=d.nombre;g('hSub').textContent=d.config.sede+' · Mes abierto: '+d.config.mes+' '+d.config.periodo.split('/')[1];
   if(d.rol==='JEFE')g('tT').classList.remove('oculto');
   setMod('');
-  llenarAyu();tab(contarNuevos()>0?'M':'N');
+  llenarAyu();llenarAsi();tab(contarNuevos()>0?'M':'N');
 })}
 function llenarAyu(){var s=g('fAyu');s.innerHTML='<option value="">Sin ayudante</option>';
   S.profs.filter(function(p){return p!==S.me}).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
+function llenarAsi(){var s=g('fAsi');s.innerHTML='<option value="">Ninguno</option>';(S.asis||[]).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
 function tab(t){['N','M','T'].forEach(function(x){g('p'+x).classList.toggle('oculto',x!==t);g('t'+x).classList.toggle('on',x===t)});
   if(t==='M'){pintarResumen();pintarCasos()} if(t==='T')pintarTodos()}
 function sub(x){S.sub=x;g('sC').classList.toggle('on',x==='C');g('sA').classList.toggle('on',x==='A');pintarCasos()}
@@ -275,7 +277,7 @@ function leerArchivos(cb){var rx=g('fRx').files[0],ims=[].slice.call(g('fImg').f
   if(rx)comprimir(rx,function(r){out.rx=r?{b64:r.b64,mime:r.mime}:null;fin()});else fin();
   ims.forEach(function(f,i){comprimir(f,function(r){out.imgs[i]=r?{b64:r.b64,mime:r.mime}:null;fin()})})}
 function datosForm(){var h=S.hc||{};return {idCaso:S.edit?S.edit.id:'',idhc:g('fId').value.replace(/[^0-9]/g,''),apellido:h.apellido||'',nombre:h.nombre||'',dni:h.dni||'',
-  fecha:h.fecha||'',modulo:g('fMod').value,ayudante:g('fAyu').value,comentarios:g('fCom').value,
+  fecha:h.fecha||'',modulo:g('fMod').value,ayudante:g('fAyu').value,asistente:g('fAsi').value,comentarios:g('fCom').value,
   rxHc:(S.fotos.filter(function(f){return f.est==='RX'})[0]||{}).path||'',
   imgsHc:S.fotos.filter(function(f){return f.est==='EX'}).map(function(f){return f.path})}}
 function validar(enviar){var d=datosForm();
@@ -300,12 +302,12 @@ function guardar(accion,fpres){var e=validar(accion==='ENVIAR');if(e){msg('fMsg'
   cargando(true);leerArchivos(function(a){var d=datosForm();d.accion=accion;d.fpres=fpres||'';d.rx=a.rx;d.imgs=a.imgs;
     run('guardarCaso',[S.tok,d],function(r){limpiar();msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.'),'o');recargar()},
       function(err){msg('fMsg',err.message,'e')})})}
-function limpiar(){S.edit=null;S.hc=null;S.fotos=[];['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';setMod('');
+function limpiar(){S.edit=null;S.hc=null;S.fotos=[];['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';g('fAsi').value='';setMod('');
   g('fRx').value='';g('fImg').value='';g('fThumbs').innerHTML='';g('fRxAct').textContent='';g('fPac').innerHTML='';g('fHc').textContent='';g('fHcFotos').innerHTML='';
   g('fTit').textContent='Nuevo caso';g('fCancel').classList.add('oculto')}
 function editar(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c)return;limpiar();S.edit=c;tab('N');
   g('fTit').textContent=(c.estado==='DESAPROBADO'?'Corregir caso ':'Editar borrador ')+c.id;g('fCancel').classList.remove('oculto');
-  g('fId').value=c.idhc;g('fAyu').value=c.ayudante;setMod(c.modulo);g('fCom').value=c.comentarios;
+  g('fId').value=c.idhc;g('fAyu').value=c.ayudante;g('fAsi').value=c.asistente||'';setMod(c.modulo);g('fCom').value=c.comentarios;
   if(c.tieneRx)g('fRxAct').textContent='Ya tiene RX cargada. Elegí o subí otra solo si querés reemplazarla.';
   if(c.estado==='DESAPROBADO'&&c.motivo)msg('fMsg','Motivo del jefe: '+esc(c.motivo),'e');
   if(c.apellido){S.hc={idhc:c.idhc,apellido:c.apellido,nombre:c.nombre,dni:c.dni,fecha:c.fecha};
@@ -333,7 +335,7 @@ function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(
    '<div class="chico">'+esc(c.modulo)+'</div>'+
    '<div class="chico">Tratamiento '+fd(c.fecha)+(c.fpres?' · Presentación '+fd(c.fpres):'')+' · ID '+esc(c.idhc)+'</div>'+
    (modo==='A'?'<div class="chico">Cirujano: '+esc(c.cirujano)+' · Tu categoría: '+esc(c.catAy)+'</div>':(c.ayudante?'<div class="chico">Ayudante: '+esc(c.ayudante)+(c.noParticipo?' (indicó que no participó)':'')+'</div>':''))+
-   (modo==='T'?'<div class="chico">Cirujano: '+esc(c.cirujano)+'</div>':'')+
+   (c.asistente&&modo!=='A'?'<div class="chico">Técnico/asistente: '+esc(c.asistente)+'</div>':'')+(modo==='T'?'<div class="chico">Cirujano: '+esc(c.cirujano)+'</div>':'')+
    (c.estado==='DESAPROBADO'&&c.motivo?'<div class="msg e">Motivo: '+esc(c.motivo)+'</div>':'')+
    (c.alertas?'<div class="msg a">'+esc(c.alertas)+'</div>':'')+'<div class="acc">';
   if(c.tieneRx)h+='<button onclick="verRx(&quot;'+c.id+'&quot;)">Ver RX</button>';
