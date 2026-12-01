@@ -109,8 +109,10 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
     <div id="fHcFotos"></div>
     <div class="chico" style="margin-top:8px">Si no está en la HC, subila desde el celular:</div>
     <input id="fRx" type="file" accept="image/*" onchange="vistaPrevia()">
+    <button type="button" class="b" style="margin-top:6px" onclick="g('fRxCam').click()">&#128247; Sacar foto de la RX con la cámara</button><input id="fRxCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoCam('fRxCam','fRx')">
     <div id="fRxAct" class="chico"></div>
     <label>Imágenes extra (hasta 3 en total, opcional)</label><input id="fImg" type="file" accept="image/*" multiple onchange="vistaPrevia()">
+    <button type="button" class="b" style="margin-top:6px" onclick="g('fImgCam').click()">&#128247; Sacar foto extra con la cámara</button><input id="fImgCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoCam('fImgCam','fImg')">
     <div class="thumbs" id="fThumbs"></div>
     <label>Comentarios</label><textarea id="fCom"></textarea>
     <button class="b" onclick="pedirEnvio(null)">Enviar</button>
@@ -269,6 +271,7 @@ function tocarFoto(i){var f=S.fotos[i],sig=f.est===''?'RX':(f.est==='RX'?'EX':''
 function comprimir(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var M=1600,w=im.width,h=im.height,k=Math.min(1,M/Math.max(w,h));
   var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   var u=c.toDataURL('image/jpeg',0.8);cb({b64:u.split(',')[1],mime:'image/jpeg',url:u})};im.onerror=function(){cb(null)};im.src=fr.result};fr.readAsDataURL(file)}
+function fotoCam(src,dst){var f=g(src).files[0];if(!f)return;try{var dt=new DataTransfer();if(dst==='fImg')[].slice.call(g('fImg').files).slice(0,2).forEach(function(x){dt.items.add(x)});dt.items.add(f);g(dst).files=dt.files}catch(e){msg('fMsg','Este celular no permite usar la cámara desde la app. Elegí la foto con el botón de archivo.','e')}g(src).value='';vistaPrevia()}
 function vistaPrevia(){var t=g('fThumbs');t.innerHTML='';var fs=[].slice.call(g('fRx').files).concat([].slice.call(g('fImg').files).slice(0,3));
   fs.forEach(function(f){var u=URL.createObjectURL(f);t.innerHTML+='<img src="'+u+'">'});
   if(g('fImg').files.length>3)msg('fMsg','Solo se toman las primeras 3 imágenes extra.','a')}
