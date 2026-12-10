@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><base target="_top"><meta charset="utf-8">
 <title>Módulos Quirúrgicos</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3864">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -58,6 +58,8 @@ button:disabled{opacity:.5}
 #cargando{position:fixed;inset:0;background:rgba(255,255,255,.7);display:none;align-items:center;justify-content:center;z-index:30;font-size:16px;color:var(--az)}
 img.vista{max-width:100%;border-radius:8px;margin-top:8px}
 .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:6px;margin:4px 4px 0 0}
+.thumbs img.conv{background:#e5e7eb;opacity:.5}
+.thumbs .thx{display:inline-flex;align-items:center;text-align:center;width:64px;height:64px;border-radius:6px;margin:4px 4px 0 0;background:var(--rjf);color:var(--rj);font-size:10px;padding:4px;vertical-align:top}
 .hcf{display:inline-block;position:relative;margin:6px 6px 0 0;cursor:pointer}
 .hcf img,.hcf .hcv{width:84px;height:84px;object-fit:cover;border-radius:8px;border:3px solid #e5e7eb;display:block;background:#e5e7eb}
 .hcf.rx img{border-color:var(--ok)}.hcf.ex img{border-color:var(--bl)}
@@ -114,12 +116,13 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
     <div class="chico" style="margin-top:8px">Si no está en la HC, subila desde el celular:</div>
     <input id="fRx" type="file" accept="image/*" onchange="vistaPrevia()">
     <button type="button" class="b" style="margin-top:6px" onclick="g('fRxCam').click()">&#128247; Sacar foto de la RX con la cámara</button><input id="fRxCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoCam('fRxCam','fRx')">
-    <div id="fRxAct" class="chico"></div>
+    <div id="fRxAct" class="chico"></div><div class="thumbs" id="fRxThumb"></div>
     <div class="sec"><span class="ico">&#128444;&#65039;</span>Imágenes extra <small>(hasta 3, opcional)</small></div><input id="fImg" type="file" accept="image/*" multiple onchange="vistaPrevia()">
     <button type="button" class="b" style="margin-top:6px" onclick="g('fImgCam').click()">&#128247; Sacar foto extra con la cámara</button><input id="fImgCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoCam('fImgCam','fImg')">
     <div class="thumbs" id="fThumbs"></div>
-    <div class="sec"><span class="ico">&#128221;</span>Consentimiento informado <small>(foto, opcional)</small></div><input id="fCons" type="file" accept="image/*">
+    <div class="sec"><span class="ico">&#128221;</span>Consentimiento informado <small>(foto, opcional)</small></div><input id="fCons" type="file" accept="image/*" onchange="vistaPrevia()">
     <button type="button" class="b" style="margin-top:6px" onclick="g('fConsCam').click()">&#128247; Sacar foto del consentimiento</button><input id="fConsCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoCam('fConsCam','fCons')">
+    <div class="thumbs" id="fConsThumb"></div>
     <div id="fConsAct" class="chico">Al enviar el caso se sube a la HC del paciente (Archivos &gt; HC escaneada).</div>
     <label>Comentarios</label><textarea id="fCom"></textarea>
     <button class="b" onclick="pedirEnvio(null)">Enviar</button>
@@ -151,11 +154,12 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 // Puente con el servidor (Apps Script): imita google.script.run usando fetch.
 var API_URL='https://script.google.com/macros/s/AKfycbwaQE4idsgiF6_r4t2qUHtywZGYPwLf6YUxm30A5cWjkA6CSabNam4fyWburMkctaZovA/exec';
 var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)}};
-  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
+  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:n,args:args})})
-      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+      .then(function(r){if(!r.ok)throw {srv:'El servidor respondió con un error ('+r.status+'). Probá de nuevo en un rato.'};
+        return r.json().catch(function(){throw {srv:'El servidor dio una respuesta inválida. Probá de nuevo en un rato.'}})})
       .then(function(j){if(j.ok){ok&&ok(j.res)}else{fail&&fail(new Error(j.error))}},
-            function(){fail&&fail(new Error('No hay conexión con el servidor. Probá de nuevo.'))})}});
+            function(e){fail&&fail(new Error(e&&e.srv?e.srv:'No hay conexión con el servidor. Probá de nuevo.'))})}});
   return o})()}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js')});
 </script>
@@ -164,12 +168,13 @@ var S={tok:null,me:null,rol:null,cfg:null,mods:[],profs:[],casos:[],hc:null,edit
 function g(i){return document.getElementById(i)}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function cargando(b){g('cargando').style.display=b?'flex':'none'}
-function msg(id,t,c){g(id).innerHTML=t?'<div class="msg '+(c||'i')+'">'+t+'</div>':''}
+function cargando(b,t){var el=g('cargando');el.textContent=t||'Procesando...';el.style.display=b?'flex':'none'}
+// El texto va siempre como texto plano (nunca como HTML).
+function msg(id,t,c){var el=g(id);el.innerHTML='';if(!t)return;var d=document.createElement('div');d.className='msg '+(c||'i');d.textContent=t;el.appendChild(d)}
 function fd(iso){if(!iso)return '';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
 function dniF(d){d=String(d||'');return d.replace(/[^0-9]/g,'').replace(/(?=(?:[0-9]{3})+$)(?!^)/g,'.')}
 function hoyIso(){var d=new Date();var m=d.getMonth()+1,dd=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd}
-function run(fn,args,ok,err){cargando(true);var r=google.script.run.withSuccessHandler(function(x){cargando(false);ok&&ok(x)}).withFailureHandler(function(e){cargando(false);
+function run(fn,args,ok,err,txt){cargando(true,txt);var r=google.script.run.withSuccessHandler(function(x){cargando(false);ok&&ok(x)}).withFailureHandler(function(e){cargando(false);
   if(String(e.message).indexOf('SESION_VENCIDA')>=0){alert('Tu sesión venció. Ingresá de nuevo.');mostrarLogin();return}
   err?err(e):alert(e.message)});r[fn].apply(r,args)}
 
@@ -193,14 +198,15 @@ function entrar(){var u=g('lu').value.trim(),p=g('lp').value,ub=g('lub').value,s
 function salirApp(){if(!confirm('¿Salir de la app?'))return;google.script.run.salir(S.tok);mostrarLogin()}
 
 // ------------------------------ inicio
-function iniciar(){run('datosIniciales',[S.tok],function(d){
+function iniciar(){run('datosIniciales',[S.tok],arrancar)}
+function arrancar(d){
   S.me=d.nombre;S.rol=d.rol;S.cfg=d.config;S.mods=d.modulos;S.profs=d.profesionales;S.asis=d.asistentes||[];S.casos=d.casos;
   g('vLogin').classList.add('oculto');g('vMain').classList.remove('oculto');
   g('hNom').textContent=d.nombre;g('hSub').textContent=d.config.sede+' · Mes abierto: '+d.config.mes+' '+d.config.periodo.split('/')[1];
-  if(d.rol==='JEFE')g('tT').classList.remove('oculto');
+  g('tT').classList.toggle('oculto',d.rol!=='JEFE');
   setMod('');
   llenarAyu();llenarAsi();tab(contarNuevos()>0?'M':'N');
-})}
+}
 function llenarAyu(){var s=g('fAyu');s.innerHTML='<option value="">Sin ayudante</option>';
   S.profs.filter(function(p){return p!==S.me}).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
 function llenarAsi(){var s=g('fAsi');s.innerHTML='<option value="">Ninguno</option>';(S.asis||[]).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
@@ -275,12 +281,34 @@ function tocarFoto(i){var f=S.fotos[i],sig=f.est===''?'RX':(f.est==='RX'?'EX':''
   if(sig==='EX'&&extrasElegidas()>=3){msg('fMsg','Ya hay 3 imágenes extra.','a');sig=''}
   f.est=sig;pintarFotos()}
 
-function comprimir(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var M=1600,w=im.width,h=im.height,k=Math.min(1,M/Math.max(w,h));
+// ------------------------------ fotos HEIC (Android con "alta eficiencia"): Chrome no las abre, así que se pasan a JPEG en el celular.
+// El conversor (heic2any.min.js, mismo sitio) se baja solo la primera vez que aparece una foto HEIC. No pide permisos ni instala nada.
+var HEIC={cola:[],cache:typeof WeakMap!=='undefined'?new WeakMap():null};
+function cargarHeic(cb){if(window.heic2any)return cb(true);HEIC.cola.push(cb);if(HEIC.cola.length>1)return;
+  var s=document.createElement('script');s.src='heic2any.min.js';
+  function fin(ok){var c=HEIC.cola;HEIC.cola=[];c.forEach(function(f){f(ok)})}
+  s.onload=function(){fin(!!window.heic2any)};s.onerror=function(){s.parentNode.removeChild(s);fin(false)};document.head.appendChild(s)}
+function pareceHeic(file,cb){if(/hei[cf]/i.test(file.type||'')||/\.hei[cf]$/i.test(file.name||''))return cb(true);
+  var r=new FileReader();r.onload=function(){var b=new Uint8Array(r.result),s='';for(var i=4;i<12&&i<b.length;i++)s+=String.fromCharCode(b[i]);
+    cb(/^ftyp(hei[cxms]|hev[cxms]|mif1|msf1)$/.test(s))};r.onerror=function(){cb(false)};r.readAsArrayBuffer(file.slice(0,12))}
+function aJpeg(file,cb){var c=HEIC.cache&&HEIC.cache.get(file);if(c)return cb(c);
+  pareceHeic(file,function(es){if(!es)return cb(null);cargarHeic(function(ok){if(!ok)return cb(null);
+    heic2any({blob:file,toType:'image/jpeg',quality:0.92}).then(function(b){b=Array.isArray(b)?b[0]:b;HEIC.cache&&HEIC.cache.set(file,b);cb(b)},function(){cb(null)})})})}
+function comprimir(file,cb,conv){var fr=new FileReader();fr.onerror=function(){cb(null)};fr.onload=function(){var im=new Image();im.onload=function(){var M=1600,w=im.width,h=im.height,k=Math.min(1,M/Math.max(w,h));
   var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  var u=c.toDataURL('image/jpeg',0.8);cb({b64:u.split(',')[1],mime:'image/jpeg',url:u})};im.onerror=function(){cb(null)};im.src=fr.result};fr.readAsDataURL(file)}
+  var u=c.toDataURL('image/jpeg',0.8);cb({b64:u.split(',')[1],mime:'image/jpeg',url:u})};
+  im.onerror=function(){if(conv)return cb(null);aJpeg(file,function(j){j?comprimir(j,cb,true):cb(null)})};im.src=fr.result};fr.readAsDataURL(file)}
 function fotoCam(src,dst){var f=g(src).files[0];if(!f)return;try{var dt=new DataTransfer();if(dst==='fImg')[].slice.call(g('fImg').files).slice(0,2).forEach(function(x){dt.items.add(x)});dt.items.add(f);g(dst).files=dt.files}catch(e){msg('fMsg','Este celular no permite usar la cámara desde la app. Elegí la foto con el botón de archivo.','e')}g(src).value='';vistaPrevia()}
-function vistaPrevia(){var t=g('fThumbs');t.innerHTML='';var fs=[].slice.call(g('fRx').files).concat([].slice.call(g('fImg').files).slice(0,3));
-  fs.forEach(function(f){var u=URL.createObjectURL(f);t.innerHTML+='<img src="'+u+'">'});
+// Miniaturas: la RX debajo de RX, las extra debajo de Imágenes extra y el consentimiento debajo de Consentimiento.
+// Las miniaturas viejas se liberan para no acumular memoria con fotos pesadas.
+var URLS=[];
+function vistaPrevia(){URLS.forEach(function(u){URL.revokeObjectURL(u)});URLS=[];
+  function pon(id,fs){var t=g(id);t.innerHTML='';fs.forEach(function(f){var u=URL.createObjectURL(f);URLS.push(u);var im=document.createElement('img');
+    // Si el celular no puede mostrarla (HEIC), se convierte acá mismo; así al enviar ya está lista.
+    im.onerror=function(){im.onerror=null;im.className='conv';aJpeg(f,function(j){if(j){var u2=URL.createObjectURL(j);URLS.push(u2);im.className='';im.src=u2}
+      else{var a=document.createElement('div');a.className='thx';a.textContent='No se puede leer esta foto';if(im.parentNode)im.parentNode.replaceChild(a,im)}})};
+    im.src=u;t.appendChild(im)})}
+  pon('fRxThumb',[].slice.call(g('fRx').files,0,1));pon('fThumbs',[].slice.call(g('fImg').files,0,3));pon('fConsThumb',[].slice.call(g('fCons').files,0,1));
   if(g('fImg').files.length>3)msg('fMsg','Solo se toman las primeras 3 imágenes extra.','a')}
 function leerArchivos(cb){var rx=g('fRx').files[0],ims=[].slice.call(g('fImg').files).slice(0,3),co=g('fCons').files[0],out={rx:null,imgs:[null,null,null],cons:null},pend=2+ims.length;
   function fin(){if(--pend===0)cb(out)}
@@ -310,18 +338,21 @@ function pedirEnvio(caso){
     if(caso)run('enviarBorrador',[S.tok,caso.id,f],function(r){recargar(function(){pintarResumen();pintarCasos();alert('Caso '+r.id+' enviado.'+(r.consHc?(/^HC /.test(r.consHc)?' Consentimiento subido a la HC.':' Atención: el consentimiento no se pudo subir a la HC ('+r.consHc+').'):''))})});
     else guardar('ENVIAR',f)}}
 function guardar(accion,fpres){var e=validar(accion==='ENVIAR');if(e){msg('fMsg',e,'e');return}
-  cargando(true);leerArchivos(function(a){var d=datosForm();d.accion=accion;d.fpres=fpres||'';d.rx=a.rx;d.imgs=a.imgs;d.cons=a.cons;
-    run('guardarCaso',[S.tok,d],function(r){limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+esc(r.consHc)+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce?'a':'o');recargar()},
-      function(err){msg('fMsg',err.message,'e')})})}
+  cargando(true,'Preparando las fotos...');leerArchivos(function(a){var d=datosForm();d.accion=accion;d.fpres=fpres||'';d.rx=a.rx;d.imgs=a.imgs;d.cons=a.cons;
+    if(g('fRx').files[0]&&!a.rx){cargando(false);msg('fMsg','No se pudo leer la foto de la RX. Volvé a elegirla.','e');return}
+    if(a.imgs.filter(function(x){return x}).length<Math.min(3,g('fImg').files.length)){cargando(false);msg('fMsg','No se pudo leer una de las imágenes extra. Volvé a elegirlas.','e');return}
+    if(g('fCons').files[0]&&!a.cons){cargando(false);msg('fMsg','No se pudo leer la foto del consentimiento. Volvé a elegirla.','e');return}
+    run('guardarCaso',[S.tok,d],function(r){limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+r.consHc+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce?'a':'o');recargar()},
+      function(err){msg('fMsg',err.message,'e')},'Subiendo el caso...')})}
 function limpiar(){S.edit=null;S.hc=null;S.fotos=[];['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';g('fAsi').value='';setMod('');
-  g('fRx').value='';g('fImg').value='';g('fCons').value='';g('fConsAct').textContent='Al enviar el caso se sube a la HC del paciente (Archivos > HC escaneada).';g('fThumbs').innerHTML='';g('fRxAct').textContent='';g('fPac').innerHTML='';g('fHc').textContent='';g('fHcFotos').innerHTML='';
+  g('fRx').value='';g('fImg').value='';g('fCons').value='';g('fConsAct').textContent='Al enviar el caso se sube a la HC del paciente (Archivos > HC escaneada).';vistaPrevia();g('fRxAct').textContent='';g('fPac').innerHTML='';g('fHc').textContent='';g('fHcFotos').innerHTML='';
   g('fTit').textContent='Nuevo caso';g('fCancel').classList.add('oculto')}
 function editar(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c)return;limpiar();S.edit=c;tab('N');
   g('fTit').textContent=(c.estado==='DESAPROBADO'?'Corregir caso ':'Editar borrador ')+c.id;g('fCancel').classList.remove('oculto');
   g('fId').value=c.idhc;g('fAyu').value=c.ayudante;g('fAsi').value=c.asistente||'';setMod(c.modulo);g('fCom').value=c.comentarios;
   if(c.tieneRx)g('fRxAct').textContent='Ya tiene RX cargada. Elegí o subí otra solo si querés reemplazarla.';
   if(c.tieneCons)g('fConsAct').textContent=c.consHcOk?'El consentimiento ya está subido a la HC.':'Ya tiene consentimiento cargado. Subí otro solo si querés reemplazarlo.';
-  if(c.estado==='DESAPROBADO'&&c.motivo)msg('fMsg','Motivo del jefe: '+esc(c.motivo),'e');
+  if(c.estado==='DESAPROBADO'&&c.motivo)msg('fMsg','Motivo del jefe: '+c.motivo,'e');
   if(c.apellido){S.hc={idhc:c.idhc,apellido:c.apellido,nombre:c.nombre,dni:c.dni,fecha:c.fecha};
     g('fPac').innerHTML='<div class="pac"><b>'+esc(c.apellido)+' '+esc(c.nombre)+'</b><div class="chico">DNI '+dniF(c.dni)+' · Tratamiento del '+fd(c.fecha)+'</div></div>'}
   g('fHc').innerHTML='<a href="#" onclick="buscar();return false">Traer fotos de la HC</a>'}
@@ -338,7 +369,8 @@ function pintarResumen(){var per=S.cfg.periodo,ap=0,n={A:0,B:0,C:0},cnt={BORRADO
     '<div><div class="n">'+cnt.ENVIADO+'</div><div class="l">a auditar</div></div>'+
     '<div><div class="n">'+cnt.BORRADOR+'</div><div class="l">sin enviar</div></div>'+
     '<div><div class="n" style="color:'+(cnt.DESAPROBADO?'#b91c1c':'')+'">'+cnt.DESAPROBADO+'</div><div class="l">desaprob.</div></div>'}
-function vistos(){try{return JSON.parse(ls('mq_vistos')||'{}')}catch(e){return {}}}
+// Casos ya vistos, separados por profesional (si dos usan el mismo celular no se mezclan las etiquetas NUEVO).
+function vistos(){try{return JSON.parse(ls('mq_vistos_'+S.me)||ls('mq_vistos')||'{}')}catch(e){return {}}}
 function contarNuevos(){var v=vistos();return S.casos.filter(function(c){return (c.cirujano===S.me||c.ayudante===S.me)&&c.upd&&v[c.id]&&v[c.id]<c.upd||(c.ayudante===S.me&&!v[c.id])}).length}
 function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(modo==='A'&&!v[c.id]);
   var h='<div class="card caso '+c.estado+'">'+(nuevo?'<span class="nuevo">NUEVO</span>':'')+
@@ -359,16 +391,19 @@ function pintarCasos(){var f=g('mFil').value,m=S.sub,v=vistos();
   var l=S.casos.filter(function(c){return (m==='C'?c.cirujano===S.me:c.ayudante===S.me)&&(!f||c.estado===f)});
   l.sort(function(a,b){return (b.fpres||b.fecha||'').localeCompare(a.fpres||a.fecha||'')});
   g('mLista').innerHTML=l.length?l.map(function(c){return tarjeta(c,m)}).join(''):'<div class="card chico">No hay casos.</div>';
-  l.forEach(function(c){v[c.id]=Math.max(c.upd||1,1)});ls('mq_vistos',JSON.stringify(v))}
+  l.forEach(function(c){v[c.id]=Math.max(c.upd||1,1)});ls('mq_vistos_'+S.me,JSON.stringify(v))}
 function pintarTodos(){var f=g('tFil').value;var l=S.casos.filter(function(c){return !f||c.estado===f});
   l.sort(function(a,b){return (b.fpres||b.fecha||'').localeCompare(a.fpres||a.fecha||'')});
   g('tLista').innerHTML=l.length?l.map(function(c){return tarjeta(c,'T')}).join(''):'<div class="card chico">No hay casos.</div>'}
-function enviarB(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c.apellido){editar(id);msg('fMsg','Antes de enviar, tocá "Buscar" para traer los datos desde la HC.','a');return}pedirEnvio(c)}
-function eliminarB(id){if(!confirm('¿Eliminar el borrador '+id+'? No se puede deshacer.'))return;run('eliminarBorrador',[S.tok,id],function(){recargar(pintarCasos)})}
+function enviarB(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c.apellido){editar(id);msg('fMsg','Antes de enviar, tocá "Buscar" para traer los datos desde la HC.','a');return}
+  if(!c.tieneRx){editar(id);msg('fMsg','Antes de enviar falta la RX: elegí una foto de la HC o subila desde el celular.','a');return}pedirEnvio(c)}
+function eliminarB(id){if(!confirm('¿Eliminar el borrador '+id+'? No se puede deshacer.'))return;run('eliminarBorrador',[S.tok,id],function(){recargar(function(){pintarResumen();pintarCasos()})})}
 function noPart(id){if(!confirm('¿Confirmás que no participaste como ayudante en este caso? Se avisa al cirujano y a los jefes.'))return;
   run('noParticipe',[S.tok,id],function(){recargar(pintarCasos)})}
 function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="vista" src="'+u+'"><button class="b" onclick="cerrarModal()">Cerrar</button>')})}
 
 // ------------------------------ arranque
-(function(){var t=ls('mq_tok');if(t){S.tok=t;google.script.run.withSuccessHandler(function(){iniciar()}).withFailureHandler(function(){mostrarLogin()}).misCasos(t)}else mostrarLogin()})();
+// Con sesión guardada: un solo viaje al servidor (datosIniciales ya trae los casos). Si la sesión no sirve, va al login sin avisos.
+(function(){var t=ls('mq_tok');if(!t){mostrarLogin();return}S.tok=t;g('vLogin').classList.add('oculto');cargando(true,'Abriendo...');
+  google.script.run.withSuccessHandler(function(d){cargando(false);arrancar(d)}).withFailureHandler(function(){cargando(false);mostrarLogin()}).datosIniciales(t)})();
 </script></body></html>
