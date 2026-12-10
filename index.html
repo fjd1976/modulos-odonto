@@ -78,6 +78,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 #hoja .st.on{color:#d97706}
 .selmod{width:100%;padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;gap:8px;text-align:left}
 .selmod.vacio{color:#6b7280}
+#ver{position:fixed;right:6px;bottom:4px;font-size:10px;color:#9ca3af;pointer-events:none;z-index:1}
 </style></head><body>
 <div id="cargando">Procesando...</div>
 <div id="hoja" onclick="if(event.target===this)cerrarHoja()"><div class="h"><div class="tir"></div><div class="av" id="hojaAv"></div><div id="hojaL"></div></div></div>
@@ -406,4 +407,8 @@ function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="v
 // Con sesión guardada: un solo viaje al servidor (datosIniciales ya trae los casos). Si la sesión no sirve, va al login sin avisos.
 (function(){var t=ls('mq_tok');if(!t){mostrarLogin();return}S.tok=t;g('vLogin').classList.add('oculto');cargando(true,'Abriendo...');
   google.script.run.withSuccessHandler(function(d){cargando(false);arrancar(d)}).withFailureHandler(function(){cargando(false);mostrarLogin()}).datosIniciales(t)})();
-</script></body></html>
+</script>
+<div id="ver"></div>
+<script src="version.js"></script>
+<script>document.getElementById('ver').textContent=window.APP_VERSION?'v'+window.APP_VERSION:''</script>
+</body></html>

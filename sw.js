@@ -1,7 +1,8 @@
 // Service worker mínimo: permite instalar la app. Guarda la pantalla para abrirla rápido;
 // los datos siempre se piden al servidor (nunca se guardan datos de pacientes en el celular).
-const CACHE = 'modulos-v10';
-const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
+importScripts('version.js');
+const CACHE = 'modulos-v' + self.APP_VERSION;
+const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './version.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
