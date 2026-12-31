@@ -281,8 +281,10 @@ function revisarHc(){if(!S.hc||!g('fCheq'))return;var id=S.hc.idhc;
   google.script.run.withSuccessHandler(function(r){if(!vigente())return;if(r.vencida){fallo(true);return}
     var dia=fd(S.hc.fecha).slice(0,5),t,e;
     if(r.trat==='OK')t=lnCheq('','Tratamiento cargado',r.lista.join(' · ')+(r.mas?' y '+r.mas+' más':''));
-    else if(r.trat==='CONSULTA')t=lnCheq('w','Solo figura una consulta','No hay ninguna práctica en el odontograma');
-    else t=lnCheq('w','Falta el tratamiento','El odontograma no tiene nada cargado');
+    else{var ot=r.otra?'. Tenés otra consulta de ese día, a las '+r.otra+', que sí tiene: revisá si el ID es el correcto':'';
+      if(r.trat==='CONSULTA')t=lnCheq('w','Solo figura una consulta','Ese día no se cargó ninguna práctica'+ot);
+      else if(r.trat==='FALTA')t=lnCheq('w','Falta el tratamiento',(r.previos?'Lo que figura es de odontogramas anteriores':'El odontograma no tiene nada cargado')+ot);
+      else t=lnCheq('n','Tratamiento sin revisar','No se encontró la consulta en la HC')}
     if(r.evo==='OK')e=lnCheq('','Evolución cargada','Consulta odontológica del '+dia+', '+r.hora);
     else if(r.evo==='FALTA')e=lnCheq('w','Falta la evolución','La consulta del '+dia+' no la tiene escrita');
     else e=lnCheq('n','Evolución sin revisar','No se encontró la consulta en la HC');
