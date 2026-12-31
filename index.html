@@ -38,6 +38,10 @@ button:disabled{opacity:.5}
 .msg.e{background:var(--rjf);color:var(--rj)}.msg.o{background:var(--okf);color:var(--ok)}.msg.a{background:var(--amf);color:var(--am)}.msg.i{background:var(--az2);color:var(--az)}
 .pac{background:var(--az2);border-radius:8px;padding:10px;margin-top:10px}
 .pac b{font-size:16px}
+.chq{display:flex;gap:8px;margin-top:8px;padding:8px;border-radius:8px;background:var(--okf);color:var(--ok)}
+.chq.w{background:var(--amf);color:var(--am)}.chq.n{background:var(--gs);color:var(--gr)}
+.chq span{width:16px;text-align:center;font-weight:bold;font-size:17px}
+.pac .chq b{display:block;font-size:14px}.chq small{font-size:12px;color:#374151}
 .res{display:flex;gap:8px;text-align:center}
 .res div{flex:1;background:var(--az2);border-radius:8px;padding:8px 4px}
 .res .n{font-size:20px;font-weight:bold;color:var(--az)}
@@ -164,7 +168,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 // Puente con el servidor (Apps Script): imita google.script.run usando fetch.
 var API_URL='https://script.google.com/macros/s/AKfycbwaQE4idsgiF6_r4t2qUHtywZGYPwLf6YUxm30A5cWjkA6CSabNam4fyWburMkctaZovA/exec';
 var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)}};
-  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
+  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes", "hcChequeo"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:n,args:args})})
       .then(function(r){if(!r.ok)throw {srv:'El servidor respondió con un error ('+r.status+'). Probá de nuevo en un rato.'};
         return r.json().catch(function(){throw {srv:'El servidor dio una respuesta inválida. Probá de nuevo en un rato.'}})})
@@ -258,13 +262,34 @@ function buscar(cb){var id=g('fId').value.replace(/[^0-9]/g,'');g('fId').value=i
     if(r.noExiste){msg('fPac','Ese ID no existe en la HC. Revisá el número.','e');return}
     if(r.error){msg('fPac',r.error,'e');return}
     S.hc={idhc:id,apellido:r.apellido,nombre:r.nombre,dni:r.dni,fecha:r.fecha,paci:r.paci};
-    g('fPac').innerHTML='<div class="pac"><b>'+esc(r.apellido)+' '+esc(r.nombre)+'</b><div class="chico">DNI '+dniF(r.dni)+' · Tratamiento del '+fd(r.fecha)+' '+esc(r.hora||'')+'</div></div>';
-    cargarFotosHc();
+    g('fPac').innerHTML='<div class="pac"><b>'+esc(r.apellido)+' '+esc(r.nombre)+'</b><div class="chico">DNI '+dniF(r.dni)+' · Tratamiento del '+fd(r.fecha)+' '+esc(r.hora||'')+'</div><div id="fCheq"></div></div><div id="fCheqA"></div>';
+    cargarFotosHc();revisarHc();
     cb&&cb()})}
 function pedirClaveHc(cb){modal('<b>La sesión de SaludTDF venció</b><label>Contraseña de SaludTDF</label><input id="mp" type="password"><button class="b" id="mOk">Continuar</button><button class="b b2" onclick="cerrarModal()">Cancelar</button>');
   g('mOk').onclick=function(){var p=g('mp').value;run('relogin',[S.tok,ls('mq_u'),p,ls('mq_ub'),ls('mq_se')],function(){cerrarModal();cb()},function(e){alert(e.message)})}}
 function modal(h){g('modalC').innerHTML=h;g('modal').style.display='flex'}
 function cerrarModal(){g('modal').style.display='none'}
+
+// ------------------------------ chequeo de tratamiento y evolución en la HC (solo avisa, no bloquea el envío)
+function lnCheq(c,t,d){return '<div class="chq'+(c?' '+c:'')+'"><span>'+(c==='w'?'!':(c==='n'?'·':'&#10003;'))+'</span><div><b>'+t+'</b><small>'+esc(d)+'</small></div></div>'}
+function revisarHc(){if(!S.hc||!g('fCheq'))return;var id=S.hc.idhc;
+  function vigente(){return S.hc&&S.hc.idhc===id&&g('fCheq')}
+  function volver(t,f){g('fCheqA').innerHTML='<div class="msg a">'+t+'</div><button class="b b2" id="bCheq" style="padding:9px;font-size:14px">Volver a revisar en la HC</button>';g('bCheq').onclick=f}
+  function fallo(venc){if(!vigente())return;g('fCheq').innerHTML=lnCheq('n','No se pudo revisar la HC','Tratamiento y evolución sin controlar');
+    volver('Podés enviar el caso igual.',venc?function(){pedirClaveHc(revisarHc)}:revisarHc)}
+  g('fCheqA').innerHTML='';g('fCheq').innerHTML='<div class="chico">Revisando tratamiento y evolución en la HC...</div>';
+  google.script.run.withSuccessHandler(function(r){if(!vigente())return;if(r.vencida){fallo(true);return}
+    var dia=fd(S.hc.fecha).slice(0,5),t,e;
+    if(r.trat==='OK')t=lnCheq('','Tratamiento cargado',r.lista.join(' · ')+(r.mas?' y '+r.mas+' más':''));
+    else if(r.trat==='CONSULTA')t=lnCheq('w','Solo figura una consulta','No hay ninguna práctica en el odontograma');
+    else t=lnCheq('w','Falta el tratamiento','El odontograma no tiene nada cargado');
+    if(r.evo==='OK')e=lnCheq('','Evolución cargada','Consulta odontológica del '+dia+', '+r.hora);
+    else if(r.evo==='FALTA')e=lnCheq('w','Falta la evolución','La consulta del '+dia+' no la tiene escrita');
+    else e=lnCheq('n','Evolución sin revisar','No se encontró la consulta en la HC');
+    g('fCheq').innerHTML=t+e;
+    if(r.trat!=='OK'||r.evo!=='OK')volver('Podés enviar el caso igual. Si lo completás en la HC, tocá "Volver a revisar".',revisarHc)
+  }).withFailureHandler(function(){fallo(false)}).hcChequeo(S.tok,id)}
+function avCheq(t){return t&&t!=='OK'&&t!=='NO SE PUDO REVISAR'?' Aviso al revisar la HC: '+t.toLowerCase()+'.':''}
 
 // ------------------------------ fotos de la HC (Archivos > Imágenes, misma fecha que el odontograma)
 function cargarFotosHc(){S.fotos=[];g('fHcFotos').innerHTML='';
@@ -345,14 +370,14 @@ function pedirEnvio(caso){
       msg('mInfo',n>=S.cfg.limite?t+' Con este superás el límite de '+S.cfg.limite+' por día.':t,n>=S.cfg.limite?'a':'i')}).contarDia(S.tok,f)};
   g('mF').onchange=info;info();
   g('mOk').onclick=function(){var f=g('mF').value;if(!f||f<fr){alert('La fecha de presentación no puede ser anterior al tratamiento.');return}cerrarModal();
-    if(caso)run('enviarBorrador',[S.tok,caso.id,f],function(r){recargar(function(){pintarResumen();pintarCasos();alert('Caso '+r.id+' enviado.'+(r.consHc?(/^HC /.test(r.consHc)?' Consentimiento subido a la HC.':' Atención: el consentimiento no se pudo subir a la HC ('+r.consHc+').'):''))})});
+    if(caso)run('enviarBorrador',[S.tok,caso.id,f],function(r){recargar(function(){pintarResumen();pintarCasos();alert('Caso '+r.id+' enviado.'+avCheq(r.cheq)+(r.consHc?(/^HC /.test(r.consHc)?' Consentimiento subido a la HC.':' Atención: el consentimiento no se pudo subir a la HC ('+r.consHc+').'):''))})});
     else guardar('ENVIAR',f)}}
 function guardar(accion,fpres){var e=validar(accion==='ENVIAR');if(e){msg('fMsg',e,'e');return}
   cargando(true,'Preparando las fotos...');leerArchivos(function(a){var d=datosForm();d.accion=accion;d.fpres=fpres||'';d.rx=a.rx;d.imgs=a.imgs;d.cons=a.cons;
     if(g('fRx').files[0]&&!a.rx){cargando(false);msg('fMsg','No se pudo leer la foto de la RX. Volvé a elegirla.','e');return}
     if(a.imgs.filter(function(x){return x}).length<Math.min(3,g('fImg').files.length)){cargando(false);msg('fMsg','No se pudo leer una de las imágenes extra. Volvé a elegirlas.','e');return}
     if(g('fCons').files[0]&&!a.cons){cargando(false);msg('fMsg','No se pudo leer la foto del consentimiento. Volvé a elegirla.','e');return}
-    run('guardarCaso',[S.tok,d],function(r){limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+r.consHc+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce?'a':'o');recargar()},
+    run('guardarCaso',[S.tok,d],function(r){limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+avCheq(r.cheq)+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+r.consHc+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce||avCheq(r.cheq)?'a':'o');recargar()},
       function(err){msg('fMsg',err.message,'e')},'Subiendo el caso...')})}
 function limpiar(){S.edit=null;S.hc=null;S.fotos=[];['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';g('fAsi').value='';setMod('');
   g('fRx').value='';g('fImg').value='';g('fCons').value='';g('fConsAct').textContent='Al enviar el caso se sube a la HC del paciente (Archivos > HC escaneada).';vistaPrevia();g('fRxAct').textContent='';g('fPac').innerHTML='';g('fHc').textContent='';g('fHcFotos').innerHTML='';
