@@ -52,6 +52,11 @@ button:disabled{opacity:.5}
 .acc button{flex:1;min-width:120px;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--az);background:#fff;color:var(--az)}
 .acc button.p{background:var(--az);color:#fff}
 .acc button.r{border-color:var(--rj);color:var(--rj)}
+.mes{display:flex;gap:6px;margin-bottom:12px}
+.mes button{flex:0 0 46px;height:46px;border:1px solid var(--az);background:#fff;color:var(--az);border-radius:8px;font-size:22px}
+.mes button:disabled{opacity:.35}
+.mes select{flex:1;min-width:0;height:46px;padding:0 10px;font-weight:bold;color:var(--az);border-color:var(--az)}
+a.b{display:block;text-align:center;text-decoration:none;padding:12px;font-size:16px;border-radius:8px;background:var(--az);color:#fff;margin-top:12px}
 .oculto{display:none}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 #modal .card{width:100%;max-width:440px;margin:0}
@@ -134,12 +139,16 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
   </div>
 
   <div id="pM" class="oculto">
+   <div class="mes oculto" id="mMes"><button id="mAnt" aria-label="Mes anterior" onclick="moverMes(-1)">&#8249;</button><select id="mSel" aria-label="Mes" onchange="pintarMes()"></select><button id="mSig" aria-label="Mes siguiente" onclick="moverMes(1)">&#8250;</button></div>
+   <div class="card oculto" id="mCer"><div style="font-weight:bold" id="mCerT"></div><div class="chico">Mes cerrado. En el PDF están tus módulos aprobados y tus puntos.</div><button class="b" onclick="bajarPdf()">Bajar PDF de módulos</button></div>
+   <div id="mAbi">
    <div class="card"><div style="font-weight:bold;margin-bottom:8px" id="rTit"></div><div class="res" id="rRes"></div></div>
    <div class="tabs"><button id="sC" class="on" onclick="sub('C')">Como cirujano</button><button id="sA" onclick="sub('A')">Como ayudante</button></div>
    <select id="mFil" onchange="pintarCasos()" style="margin-bottom:12px">
     <option value="">Todos los estados</option><option>BORRADOR</option><option>ENVIADO</option><option>APROBADO</option><option>DESAPROBADO</option><option>PRESENTADO</option>
    </select>
    <div id="mLista"></div>
+   </div>
   </div>
 
   <div id="pT" class="oculto">
@@ -155,7 +164,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 // Puente con el servidor (Apps Script): imita google.script.run usando fetch.
 var API_URL='https://script.google.com/macros/s/AKfycbwaQE4idsgiF6_r4t2qUHtywZGYPwLf6YUxm30A5cWjkA6CSabNam4fyWburMkctaZovA/exec';
 var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)}};
-  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
+  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:n,args:args})})
       .then(function(r){if(!r.ok)throw {srv:'El servidor respondió con un error ('+r.status+'). Probá de nuevo en un rato.'};
         return r.json().catch(function(){throw {srv:'El servidor dio una respuesta inválida. Probá de nuevo en un rato.'}})})
@@ -212,7 +221,7 @@ function llenarAyu(){var s=g('fAyu');s.innerHTML='<option value="">Sin ayudante<
   S.profs.filter(function(p){return p!==S.me}).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
 function llenarAsi(){var s=g('fAsi');s.innerHTML='<option value="">Ninguno</option>';(S.asis||[]).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
 function tab(t){['N','M','T'].forEach(function(x){g('p'+x).classList.toggle('oculto',x!==t);g('t'+x).classList.toggle('on',x===t)});
-  if(t==='M'){pintarResumen();pintarCasos()} if(t==='T')pintarTodos()}
+  if(t==='M'){llenarMeses();pintarMes()} if(t==='T')pintarTodos()}
 function sub(x){S.sub=x;g('sC').classList.toggle('on',x==='C');g('sA').classList.toggle('on',x==='A');pintarCasos()}
 function recargar(cb){run('misCasos',[S.tok],function(c){S.casos=c;cb&&cb()})}
 
@@ -360,10 +369,39 @@ function editar(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c
 
 // ------------------------------ mis casos
 function puntos(c){var p=S.cfg.pesos;if(c.cirujano===S.me)return p[c.cat]||0;if(c.ayudante===S.me&&!c.noParticipo)return p[c.catAy]||0;return 0}
+// Meses cerrados (desde diciembre 2026, cuando empezó la app) en los que el profesional tiene módulos aprobados: solo se baja el PDF.
+var MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function clavePer(p){var m=/^(\d{2})\/(\d{4})$/.exec(p||'');return m?m[2]+m[1]:''}
+function nomPer(p){return MESES[+p.slice(0,2)-1]+' '+p.slice(3)}
+function aprobado(c){return c.estado==='APROBADO'||c.estado==='PRESENTADO'}
+function mesesCerrados(){var ab=clavePer(S.cfg.periodo),l=[];
+  S.casos.forEach(function(c){var k=clavePer(c.periodo);
+    if(aprobado(c)&&k>='202612'&&k<ab&&(c.cirujano===S.me||c.ayudante===S.me&&!c.noParticipo)&&l.indexOf(c.periodo)<0)l.push(c.periodo)});
+  return l.sort(function(a,b){return clavePer(b)<clavePer(a)?-1:1})}
+// En el mes abierto se ve todo, menos lo aprobado que ya está en el PDF de un mes cerrado. Lo pendiente de meses anteriores sigue a la vista.
+function enPdf(c,cer){return aprobado(c)&&cer.indexOf(c.periodo)>=0}
+function llenarMeses(){var s=g('mSel'),cer=mesesCerrados();
+  s.innerHTML=[S.cfg.periodo].concat(cer).map(function(p,i){return '<option value="'+esc(p)+'">'+esc(nomPer(p))+(i?' (cerrado)':' (abierto)')+'</option>'}).join('');
+  s.selectedIndex=0;g('mMes').classList.toggle('oculto',!cer.length)}
+function moverMes(d){var s=g('mSel'),i=s.selectedIndex-d;if(i<0||i>=s.options.length)return;s.selectedIndex=i;pintarMes()}
+function pintarMes(){var s=g('mSel'),i=s.selectedIndex,cer=i>0;
+  g('mAnt').disabled=i>=s.options.length-1;g('mSig').disabled=i<=0;
+  g('mCer').classList.toggle('oculto',!cer);g('mAbi').classList.toggle('oculto',cer);
+  if(cer)g('mCerT').textContent=nomPer(s.value);else{pintarResumen();pintarCasos()}}
+// El servidor arma el PDF solo con los casos del profesional de la sesión. No queda guardado en la app.
+var PDF_URL=null;
+function bajarPdf(){run('pdfMes',[S.tok,g('mSel').value],function(r){
+  var bin=atob(r.b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  var f=new File([a],r.nombre,{type:'application/pdf'});
+  if(PDF_URL)URL.revokeObjectURL(PDF_URL);PDF_URL=URL.createObjectURL(f);
+  modal('<b>PDF listo</b><div class="chico">'+esc(r.nombre)+'</div><a class="b" id="pdfA" target="_self">Bajar de nuevo</a><button class="b b2 oculto" id="pdfC">Compartir o guardar en el celular</button><button class="b b2" onclick="cerrarModal()">Cerrar</button>');
+  var l=g('pdfA');l.href=PDF_URL;l.download=r.nombre;
+  if(navigator.canShare&&navigator.canShare({files:[f]})){g('pdfC').classList.remove('oculto');g('pdfC').onclick=function(){navigator.share({files:[f]}).catch(function(){})}}
+  l.click()},null,'Armando el PDF...')}
 function pintarResumen(){var per=S.cfg.periodo,ap=0,n={A:0,B:0,C:0},cnt={BORRADOR:0,ENVIADO:0,DESAPROBADO:0};
   S.casos.forEach(function(c){if(c.cirujano!==S.me&&c.ayudante!==S.me)return;
     if((c.estado==='APROBADO'||c.estado==='PRESENTADO')&&c.periodo===per){var pt=puntos(c);ap+=pt;var k=c.cirujano===S.me?c.cat:c.catAy;if(n[k]!==undefined&&pt)n[k]++}
-    if(c.cirujano===S.me&&cnt[c.estado]!==undefined&&(c.estado==='BORRADOR'||c.periodo===per))cnt[c.estado]++});
+    if(c.cirujano===S.me&&cnt[c.estado]!==undefined)cnt[c.estado]++});
   g('rTit').textContent='Resumen de '+S.cfg.mes;
   g('rRes').innerHTML='<div><div class="n" style="color:'+(ap>S.cfg.tope?'#b91c1c':'')+'">'+ap+'/'+S.cfg.tope+'</div><div class="l">puntos aprobados</div></div>'+
     '<div><div class="n">'+n.A+'·'+n.B+'·'+n.C+'</div><div class="l">A · B · C</div></div>'+
@@ -372,7 +410,7 @@ function pintarResumen(){var per=S.cfg.periodo,ap=0,n={A:0,B:0,C:0},cnt={BORRADO
     '<div><div class="n" style="color:'+(cnt.DESAPROBADO?'#b91c1c':'')+'">'+cnt.DESAPROBADO+'</div><div class="l">desaprob.</div></div>'}
 // Casos ya vistos, separados por profesional (si dos usan el mismo celular no se mezclan las etiquetas NUEVO).
 function vistos(){try{return JSON.parse(ls('mq_vistos_'+S.me)||ls('mq_vistos')||'{}')}catch(e){return {}}}
-function contarNuevos(){var v=vistos();return S.casos.filter(function(c){return (c.cirujano===S.me||c.ayudante===S.me)&&c.upd&&v[c.id]&&v[c.id]<c.upd||(c.ayudante===S.me&&!v[c.id])}).length}
+function contarNuevos(){var v=vistos(),cer=mesesCerrados();return S.casos.filter(function(c){return !enPdf(c,cer)&&((c.cirujano===S.me||c.ayudante===S.me)&&c.upd&&v[c.id]&&v[c.id]<c.upd||(c.ayudante===S.me&&!v[c.id]))}).length}
 function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(modo==='A'&&!v[c.id]);
   var h='<div class="card caso '+c.estado+'">'+(nuevo?'<span class="nuevo">NUEVO</span>':'')+
    '<span class="est '+c.estado+'">'+c.estado+'</span> <span class="chico">'+c.id+'</span>'+
@@ -388,8 +426,8 @@ function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(
   if(modo==='C'&&c.estado==='DESAPROBADO')h+='<button class="p" onclick="editar(&quot;'+c.id+'&quot;)">Corregir y reenviar</button>';
   if(modo==='A'&&!c.noParticipo&&c.estado!=='PRESENTADO')h+='<button class="r" onclick="noPart(&quot;'+c.id+'&quot;)">No participé</button>';
   return h+'</div></div>'}
-function pintarCasos(){var f=g('mFil').value,m=S.sub,v=vistos();
-  var l=S.casos.filter(function(c){return (m==='C'?c.cirujano===S.me:c.ayudante===S.me)&&(!f||c.estado===f)});
+function pintarCasos(){var f=g('mFil').value,m=S.sub,v=vistos(),cer=mesesCerrados();
+  var l=S.casos.filter(function(c){return (m==='C'?c.cirujano===S.me:c.ayudante===S.me)&&!enPdf(c,cer)&&(!f||c.estado===f)});
   l.sort(function(a,b){return (b.fpres||b.fecha||'').localeCompare(a.fpres||a.fecha||'')});
   g('mLista').innerHTML=l.length?l.map(function(c){return tarjeta(c,m)}).join(''):'<div class="card chico">No hay casos.</div>';
   l.forEach(function(c){v[c.id]=Math.max(c.upd||1,1)});ls('mq_vistos_'+S.me,JSON.stringify(v))}
