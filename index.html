@@ -88,6 +88,26 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 .selmod{width:100%;padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;gap:8px;text-align:left}
 .selmod.vacio{color:#6b7280}
 #ver{position:fixed;right:6px;bottom:4px;font-size:10px;color:#9ca3af;pointer-events:none;z-index:1}
+/* parte quirúrgico */
+.ch input,.pr input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px}
+.ch{display:flex;flex-wrap:wrap;gap:6px;position:relative}
+.ch label,.pr label{margin:0;padding:11px 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;color:#111;background:#fff;cursor:pointer;min-height:44px}
+.ch input:checked+label,.pr input:checked+label{background:var(--az);color:#fff;border-color:var(--az)}
+.ch input:focus-visible+label,.pr input:focus-visible+label{outline:3px solid #93c5fd}
+.ch+input,select+input{margin-top:6px}#pP .fila>*{min-width:0}
+.pr{display:flex;gap:6px;margin-top:6px;position:relative}.pr label{flex:1}.pr .q{flex:0 0 64px;width:64px;display:none}.pr input:checked~.q{display:block}
+#pP summary{cursor:pointer;color:var(--az);font-weight:bold;font-size:15px;padding:12px 0}
+.mal{outline:2px solid var(--rj);outline-offset:2px;border-radius:8px}
+.vistaP{container-type:inline-size;overflow-x:auto;border:1px solid #cbd5e1;background:#fff;margin-top:10px}
+.pg{font-size:10pt;line-height:1.35;color:#000}
+.vistaP .pg{width:100%;aspect-ratio:210/297;padding:4cqw 5cqw;font-size:1.62cqw}.vistaP.g .pg{width:230%;font-size:3.73cqw;padding:9cqw 11cqw}
+.pg h1{font-size:1.75em;text-align:center;margin:.2em 0 .5em}.pg .top{display:flex;justify-content:space-between}
+.pg .cj{border:1px solid #000}.pg h2{font-size:1.1em;margin:0;padding:.25em .6em;background:#e8ecf2;border-bottom:1px solid #000}.pg h2:not(:first-child){border-top:1px solid #000}
+.pg .d{display:flex;flex-wrap:wrap;gap:.35em 2em;padding:.6em}.pg .d>div{overflow-wrap:anywhere}.pg .d span{color:#555}.pg .w{flex-basis:100%}
+.pg .fi{border-top:1px solid #000;height:8em;display:flex;justify-content:flex-end;align-items:flex-end;padding:.6em}.pg .fi div{border-top:1px solid #000;width:22em;text-align:center}
+#imp{display:none}
+@page{size:A4;margin:12mm}
+@media print{body{background:#fff}body.parte>*{display:none!important}body.parte>#imp{display:block!important}.pg h2{print-color-adjust:exact;-webkit-print-color-adjust:exact;break-after:avoid}.pg .fi{break-inside:avoid}}
 </style></head><body>
 <div id="cargando">Procesando...</div>
 <div id="hoja" onclick="if(event.target===this)cerrarHoja()"><div class="h"><div class="tir"></div><div class="av" id="hojaAv"></div><div id="hojaL"></div></div></div>
@@ -109,7 +129,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 <div id="vMain" class="oculto">
  <header><button onclick="salirApp()">Salir</button><div class="t" id="hNom"></div><div class="s" id="hSub"></div></header>
  <div class="wrap">
-  <div class="tabs"><button id="tN" onclick="tab('N')">Nuevo caso</button><button id="tM" onclick="tab('M')">Mis casos</button><button id="tT" class="oculto" onclick="tab('T')">Todos</button></div>
+  <div class="tabs" id="barra"><button id="tN" onclick="tab('N')">Nuevo caso</button><button id="tM" onclick="tab('M')">Mis casos</button><button id="tT" class="oculto" onclick="tab('T')">Todos</button></div>
 
   <div id="pN">
    <div class="card">
@@ -161,6 +181,9 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
    </select>
    <div id="tLista"></div>
   </div>
+
+  <div id="pP" class="oculto" onchange="cambioParte(event)"></div>
+  <div id="pV" class="oculto"></div>
  </div>
 </div>
 
@@ -168,7 +191,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 // Puente con el servidor (Apps Script): imita google.script.run usando fetch.
 var API_URL='https://script.google.com/macros/s/AKfycbwaQE4idsgiF6_r4t2qUHtywZGYPwLf6YUxm30A5cWjkA6CSabNam4fyWburMkctaZovA/exec';
 var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)}};
-  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes", "hcChequeo"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
+  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes", "datosParte", "hcChequeo"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:n,args:args})})
       .then(function(r){if(!r.ok)throw {srv:'El servidor respondió con un error ('+r.status+'). Probá de nuevo en un rato.'};
         return r.json().catch(function(){throw {srv:'El servidor dio una respuesta inválida. Probá de nuevo en un rato.'}})})
@@ -177,6 +200,7 @@ var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function
   return o})()}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js')});
 </script>
+<script src="parte.js"></script>
 <script>
 var S={tok:null,me:null,rol:null,cfg:null,mods:[],profs:[],casos:[],hc:null,edit:null,sub:'C',fotos:[]};
 function g(i){return document.getElementById(i)}
@@ -224,7 +248,8 @@ function arrancar(d){
 function llenarAyu(){var s=g('fAyu');s.innerHTML='<option value="">Sin ayudante</option>';
   S.profs.filter(function(p){return p!==S.me}).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
 function llenarAsi(){var s=g('fAsi');s.innerHTML='<option value="">Ninguno</option>';(S.asis||[]).forEach(function(p){s.innerHTML+='<option>'+esc(p)+'</option>'})}
-function tab(t){['N','M','T'].forEach(function(x){g('p'+x).classList.toggle('oculto',x!==t);g('t'+x).classList.toggle('on',x===t)});
+function tab(t){['pP','pV'].forEach(function(x){g(x).classList.add('oculto');g(x).innerHTML=''});g('imp').innerHTML='';g('barra').classList.remove('oculto');
+  ['N','M','T'].forEach(function(x){g('p'+x).classList.toggle('oculto',x!==t);g('t'+x).classList.toggle('on',x===t)});
   if(t==='M'){llenarMeses();pintarMes()} if(t==='T')pintarTodos()}
 function sub(x){S.sub=x;g('sC').classList.toggle('on',x==='C');g('sA').classList.toggle('on',x==='A');pintarCasos()}
 function recargar(cb){run('misCasos',[S.tok],function(c){S.casos=c;cb&&cb()})}
@@ -419,12 +444,14 @@ function pintarMes(){var s=g('mSel'),i=s.selectedIndex,cer=i>0;
 var PDF_URL=null;
 function bajarPdf(){run('pdfMes',[S.tok,g('mSel').value],function(r){
   var bin=atob(r.b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
-  var f=new File([a],r.nombre,{type:'application/pdf'});
+  mostrarPdf(a,r.nombre)},null,'Armando el PDF...')}
+function mostrarPdf(a,nombre){
+  var f=new File([a],nombre,{type:'application/pdf'});
   if(PDF_URL)URL.revokeObjectURL(PDF_URL);PDF_URL=URL.createObjectURL(f);
-  modal('<b>PDF listo</b><div class="chico">'+esc(r.nombre)+'</div><a class="b" id="pdfA" target="_self">Bajar de nuevo</a><button class="b b2 oculto" id="pdfC">Compartir o guardar en el celular</button><button class="b b2" onclick="cerrarModal()">Cerrar</button>');
-  var l=g('pdfA');l.href=PDF_URL;l.download=r.nombre;
+  modal('<b>PDF listo</b><div class="chico">'+esc(nombre)+'</div><a class="b" id="pdfA" target="_self">Bajar de nuevo</a><button class="b b2 oculto" id="pdfC">Compartir o guardar en el celular</button><button class="b b2" onclick="cerrarModal()">Cerrar</button>');
+  var l=g('pdfA');l.href=PDF_URL;l.download=nombre;
   if(navigator.canShare&&navigator.canShare({files:[f]})){g('pdfC').classList.remove('oculto');g('pdfC').onclick=function(){navigator.share({files:[f]}).catch(function(){})}}
-  l.click()},null,'Armando el PDF...')}
+  l.click()}
 function pintarResumen(){var per=S.cfg.periodo,ap=0,n={A:0,B:0,C:0},cnt={BORRADOR:0,ENVIADO:0,DESAPROBADO:0};
   S.casos.forEach(function(c){if(c.cirujano!==S.me&&c.ayudante!==S.me)return;
     if((c.estado==='APROBADO'||c.estado==='PRESENTADO')&&c.periodo===per){var pt=puntos(c);ap+=pt;var k=c.cirujano===S.me?c.cat:c.catAy;if(n[k]!==undefined&&pt)n[k]++}
@@ -450,9 +477,10 @@ function tarjeta(c,modo){var v=vistos(),nuevo=(c.upd&&v[c.id]&&v[c.id]<c.upd)||(
    (c.alertas?'<div class="msg a">'+esc(c.alertas)+'</div>':'')+'<div class="acc">';
   if(c.tieneRx)h+='<button onclick="verRx(&quot;'+c.id+'&quot;)">Ver RX</button>';
   if(modo==='C'&&c.estado==='BORRADOR')h+='<button onclick="editar(&quot;'+c.id+'&quot;)">Editar</button><button class="p" onclick="enviarB(&quot;'+c.id+'&quot;)">Enviar</button><button class="r" onclick="eliminarB(&quot;'+c.id+'&quot;)">Eliminar</button>';
+  if(modo==='C')h+=botonesParte(c);
   if(modo==='C'&&c.estado==='DESAPROBADO')h+='<button class="p" onclick="editar(&quot;'+c.id+'&quot;)">Corregir y reenviar</button>';
   if(modo==='A'&&!c.noParticipo&&c.estado!=='PRESENTADO')h+='<button class="r" onclick="noPart(&quot;'+c.id+'&quot;)">No participé</button>';
-  return h+'</div></div>'}
+  return h+'</div>'+(modo==='C'?pieParte(c):'')+'</div>'}
 function pintarCasos(){var f=g('mFil').value,m=S.sub,v=vistos(),cer=mesesCerrados();
   var l=S.casos.filter(function(c){return (m==='C'?c.cirujano===S.me:c.ayudante===S.me)&&!enPdf(c,cer)&&(!f||c.estado===f)});
   l.sort(function(a,b){return (b.fpres||b.fecha||'').localeCompare(a.fpres||a.fecha||'')});
@@ -473,6 +501,7 @@ function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="v
 (function(){var t=ls('mq_tok');if(!t){mostrarLogin();return}S.tok=t;g('vLogin').classList.add('oculto');cargando(true,'Abriendo...');
   google.script.run.withSuccessHandler(function(d){cargando(false);arrancar(d)}).withFailureHandler(function(){cargando(false);mostrarLogin()}).datosIniciales(t)})();
 </script>
+<div id="imp"></div>
 <div id="ver"></div>
 <script src="version.js"></script>
 <script>document.getElementById('ver').textContent=window.APP_VERSION?'v'+window.APP_VERSION:''</script>
