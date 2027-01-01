@@ -28,7 +28,7 @@ var TXT={ext:'Sindesmotomía, luxación y extracción de ____. Legrado del alvé
  dren:'Incisión y drenaje en ____. Salida de material purulento. Lavado con solución fisiológica.',
  endo:'Apertura cameral en ____. Localización, instrumentación e irrigación de los conductos. Obturación y cierre.',
  ferula:'Reposición de ____ y fijación con férula. Control de la oclusión.'};
-// Por módulo (nombre sin tildes ni la letra final): prácticas y diagnósticos sugeridos, y texto modelo.
+// Por módulo (nombre sin tildes ni la letra final): prácticas y diagnósticos sugeridos, y texto modelo (o varios, cada uno con su nombre).
 var PMOD={
 'EXTRACCION DENTARIA PIEZAS MULTIPLES (+3 - MOLARES)':['80.01.00 80.01.10 80.45.00 80.59.00','K02.9 K08.3 K05.3 K04.5',TXT.ext],
 'ARREGLOS HASTA 4 PIEZAS':['72.08.00 72.09.00 72.11.00 77.06.07','K02.1 K02.9',TXT.arr],
@@ -39,7 +39,7 @@ var PMOD={
 'FIJACION INTERDENTARIA':['77.06.01 80.43.00','S03.2 S02.5',TXT.ferula],
 'CIERRE DE FISTULA ORAL DEL SENO MAXILAR (BUCOANTRAL)':['03.05.14 80.02.00 80.59.00','','Resección del trayecto fistuloso en ____. Colgajo, cierre de la comunicación sin tensión y sutura.'],
 'BIOPSIA DE ENCIA':['03.07.06 80.03.00','D10.3','Toma de biopsia en ____. Muestra en formol, rotulada para anatomía patológica. Hemostasia y sutura.'],
-'DRENAJE DE ABSCESOS':['80.06.00 80.51.00','K04.7 K04.6 K12.2',TXT.dren],
+'DRENAJE DE ABSCESOS':['80.06.00 80.51.00 73.01.00 73.02.00','K04.7 K04.6 K12.2',[['drenaje',TXT.dren],['endodoncia','Absceso dental con resolución endodóntica, pd ____. Apertura cameral y drenaje por vía del conducto. Instrumentación e irrigación de los conductos.']]],
 'EXTIRPACION DENTARIA':['80.01.00 80.01.10','K02.9 K08.3 K05.3 K04.5',TXT.ext],
 'EXTRACCION DE CUERPO EXTRAÑO O SUTURA DE LENGUA':['03.11.05 80.44.10 80.59.00','S01.5 T18.0',TXT.her],
 'EXTRACCION DENTARIA HASTA 3 PIEZAS':['80.01.00 80.01.10','K02.9 K08.3 K05.3 K04.5',TXT.ext],
@@ -74,6 +74,7 @@ function panelParte(cual){['N','M','T'].forEach(function(x){g('p'+x).classList.a
 function salirParte(){if(P.sucio&&!confirm('Todavía no viste el parte terminado: si salís, se pierde lo que cambiaste. ¿Salir igual?'))return;P.sucio=false;P.c=P.o=null;tab('M')}
 function abrirParte(id){var c=casoP(id);if(!c)return;P.c=c;P.sucio=false;
   var m=PMOD[modParte(c)]||['','',''],sug=m[0]?m[0].split(' '):[],dx=m[1]?m[1].split(' '):[],resto=Object.keys(PRACT).filter(function(k){return sug.indexOf(k)<0});
+  var mods=Array.isArray(m[2])?m[2]:m[2]?[['',m[2]]]:[];
   function op(k){return '<option>'+k+' - '+CIE[k]+'</option>'}
   var otrosDx=Object.keys(CIE).filter(function(k){return dx.indexOf(k)<0}).map(op).join('');
   g('pP').innerHTML='<div class="card"><div style="font-weight:bold;font-size:17px">Parte quirúrgico · '+esc(c.id)+'</div>'+
@@ -96,7 +97,7 @@ function abrirParte(id){var c=casoP(id);if(!c)return;P.c=c;P.sucio=false;
    '<div class="sec">Anestesia local</div><label>Técnica (podés marcar varias)</label>'+chP('tec',['Infiltrativa','Troncular','Tópica','Sin anestesia'],1)+
    '<div id="pAne">'+inP('dro','Droga')+inP('car','Cartuchos','inputmode="decimal"')+'</div>'+
    '<div class="sec">Descripción</div><textarea id="p_des" aria-label="Descripción del procedimiento" maxlength="1500" style="min-height:120px" placeholder="Qué se hizo"></textarea>'+
-   (m[2]?'<button type="button" class="b b2" id="pMod">Usar texto modelo y corregirlo</button>':'')+
+   mods.map(function(x,i){return '<button type="button" class="b b2" id="pMod'+(i||'')+'">Usar texto modelo'+(x[0]?' de '+x[0]:'')+' y corregirlo</button>'}).join('')+
    '<label>Sutura</label>'+chP('sut',['No','Reabsorbible','No reabsorbible'])+'<label>Hemostasia</label>'+chP('hem',['Compresión','Otra'])+
    '<label>Complicaciones</label>'+chP('com',['No','Sí'])+otroP('comC','¿Cuál complicación?')+
    '<div class="sec">Indicaciones</div><label>¿Se entregaron por escrito?</label>'+chP('ind',['Sí','No'])+
@@ -105,7 +106,7 @@ function abrirParte(id){var c=casoP(id);if(!c)return;P.c=c;P.sucio=false;
    (leerParte(id)?'<button class="b b2" style="color:var(--rj);border-color:var(--rj)" onclick="borrarParte()">Borrar el parte de '+equipo()+'</button>':'')+
    '<button class="b b2" onclick="salirParte()">Volver a Mis casos</button></div>';
   g('p_dro').value='Carticaína 4% c/ adrenalina 1:100.000';
-  if(m[2])g('pMod').onclick=function(){var d=g('p_des'),t=m[2].replace('____',g('p_pieza').value.trim()||'____');if(d.value.indexOf(t)<0)d.value=(d.value?d.value+'\n':'')+t;P.sucio=true;d.focus()};
+  mods.forEach(function(x,i){g('pMod'+(i||'')).onclick=function(){var d=g('p_des'),t=x[1].replace('____',g('p_pieza').value.trim()||'____');if(d.value.indexOf(t)<0)d.value=(d.value?d.value+'\n':'')+t;P.sucio=true;d.focus()}});
   var prev=leerParte(id)||(P.id===id?P.o:null);if(prev)ponerParte(prev);else{if(c.tieneCons)g('p_con0').checked=true;traerHc()}
   condParte();panelParte('P')}
 function cambioParte(ev){var t=ev.target,solo={p_rie:'Ninguno',p_tec:'Sin anestesia'}[t.name];P.sucio=true;
