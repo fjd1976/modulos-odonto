@@ -2,7 +2,7 @@
 // los datos siempre se piden al servidor (acá nunca se guardan datos de pacientes).
 importScripts('version.js');
 const CACHE = 'modulos-v' + self.APP_VERSION;
-const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './version.js', './parte.js'];
+const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './version.js', './farmacos.js', './parte.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));

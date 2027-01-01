@@ -191,7 +191,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 // Puente con el servidor (Apps Script): imita google.script.run usando fetch.
 var API_URL='https://script.google.com/macros/s/AKfycbwaQE4idsgiF6_r4t2qUHtywZGYPwLf6YUxm30A5cWjkA6CSabNam4fyWburMkctaZovA/exec';
 var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)}};
-  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes", "datosParte", "hcChequeo"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
+  ["hcUbicaciones", "hcSectores", "login", "relogin", "salir", "datosIniciales", "misCasos", "buscarId", "contarDia", "hcImagenes", "hcImagen", "verImagen", "guardarCaso", "enviarBorrador", "noParticipe", "eliminarBorrador", "pdfMes", "datosFarmacos", "datosParte", "hcChequeo"].forEach(function(n){o[n]=function(){var args=[].slice.call(arguments);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:n,args:args})})
       .then(function(r){if(!r.ok)throw {srv:'El servidor respondió con un error ('+r.status+'). Probá de nuevo en un rato.'};
         return r.json().catch(function(){throw {srv:'El servidor dio una respuesta inválida. Probá de nuevo en un rato.'}})})
@@ -503,6 +503,7 @@ function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="v
 </script>
 <div id="imp"></div>
 <div id="ver"></div>
+<script src="farmacos.js"></script>
 <script src="version.js"></script>
 <script>document.getElementById('ver').textContent=window.APP_VERSION?'v'+window.APP_VERSION:''</script>
 </body></html>
