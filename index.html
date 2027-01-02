@@ -85,6 +85,7 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 #hoja .it.sel{background:var(--az2);color:var(--az);font-weight:bold}
 #hoja .st{background:none;border:0;font-size:22px;color:#cbd5e1;padding:6px 14px;cursor:pointer}
 #hoja .st.on{color:#d97706}
+#hoja .ay{display:block;font-size:12px;color:var(--gr);font-weight:normal}
 .selmod{width:100%;padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;gap:8px;text-align:left}
 .selmod.vacio{color:#6b7280}
 #ver{position:fixed;right:6px;bottom:4px;font-size:10px;color:#9ca3af;pointer-events:none;z-index:1}
@@ -104,7 +105,9 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
 .pg h1{font-size:1.75em;text-align:center;margin:.2em 0 .5em}.pg .top{display:flex;justify-content:space-between}
 .pg .cj{border:1px solid #000}.pg h2{font-size:1.1em;margin:0;padding:.25em .6em;background:#e8ecf2;border-bottom:1px solid #000}.pg h2:not(:first-child){border-top:1px solid #000}
 .pg .d{display:flex;flex-wrap:wrap;gap:.35em 2em;padding:.6em}.pg .d>div{overflow-wrap:anywhere}.pg .d span{color:#555}.pg .w{flex-basis:100%}
-.pg .fi{border-top:1px solid #000;height:8em;display:flex;justify-content:flex-end;align-items:flex-end;padding:.6em}.pg .fi div{border-top:1px solid #000;width:22em;text-align:center}
+.pg .fi{border-top:1px solid #000;height:9em;display:flex;justify-content:space-between;align-items:flex-end;padding:.6em 1.4em}.pg .fi div{border-top:1px solid #000;width:22em;height:3.2em;text-align:center}
+.ck{display:flex;gap:10px;align-items:flex-start;margin:0;padding:11px 0;font-size:15px;color:#111;cursor:pointer}.ck input{width:22px;height:22px;flex:none;margin:0}
+.rev{border:2px solid var(--az);border-radius:8px;padding:4px 12px;margin-top:14px;font-weight:bold}.med{border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px 10px;margin-top:8px}
 #imp{display:none}
 @page{size:A4;margin:12mm}
 @media print{body{background:#fff}body.parte>*{display:none!important}body.parte>#imp{display:block!important}.pg h2{print-color-adjust:exact;-webkit-print-color-adjust:exact;break-after:avoid}.pg .fi{break-inside:avoid}}
@@ -138,6 +141,9 @@ header{padding-top:calc(12px + env(safe-area-inset-top))}
     <div class="fila"><input id="fId" inputmode="numeric" placeholder="Ej. 41290"><button class="b" style="margin-top:0;flex:0 0 110px" onclick="buscar()">Buscar</button></div>
     <div id="fPac"></div>
     <label>Módulo</label><input type="hidden" id="fMod"><div class="selmod vacio" id="fModBtn" onclick="abrirHoja()"><span id="fModTxt">Elegí el módulo</span><span>&#9662;</span></div>
+    <div id="fPzB" class="oculto"><label for="fPz">Cantidad de piezas tratadas</label><input id="fPz" type="number" inputmode="numeric" min="1" max="32" oninput="avisosCarga()"></div>
+    <label for="fDx">Diagnóstico (opcional, pasa al parte)</label><select id="fDx" onchange="avisosCarga()"></select>
+    <div id="fAv" aria-live="polite"></div>
     <label>Ayudante (opcional)</label><select id="fAyu"></select>
     <label>Técnico / asistente que ayudó (opcional)</label><select id="fAsi"></select>
     <div class="sec"><span class="ico">&#129463;</span>RX <small>(obligatoria)</small></div>
@@ -200,6 +206,7 @@ var google={script:{run:(function mk(ok,fail){var o={withSuccessHandler:function
   return o})()}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js')});
 </script>
+<script src="practicas.js"></script>
 <script src="parte.js"></script>
 <script>
 var S={tok:null,me:null,rol:null,cfg:null,mods:[],profs:[],casos:[],hc:null,edit:null,sub:'C',fotos:[]};
@@ -262,31 +269,36 @@ function nomMod(m){var p=String(m.p).trim(),c=m.c,n=p.length,suf='';
   if(n>4&&p.charAt(n-1)===')'&&p.charAt(n-3)==='('&&'ABC'.indexOf(p.charAt(n-2))>=0){suf=p.slice(n-3);p=p.slice(0,n-3).trim()}else if(c)suf='('+c+')';
   p=p.toLowerCase();return p.charAt(0).toUpperCase()+p.slice(1)+(suf?' '+suf:'')}
 function favs(){var f;try{f=JSON.parse(ls('mq_fav_'+S.me)||'[]')}catch(e){f=[]}
-  return f.filter(function(p){return S.mods.some(function(m){return m.p===p})}).slice(0,3)}
+  // Un favorito con nombre viejo pasa solo al nombre nuevo.
+  return f.map(function(p){var v=S.mods.filter(function(m){return m.p===p})[0],r=v&&v.o&&regla(p);if(!r)return p;
+    var n=modsVis().filter(function(m){return regla(m.p)===r})[0];return n?n.p:p})
+   .filter(function(p,i,a){return a.indexOf(p)===i&&modsVis().some(function(m){return m.p===p})}).slice(0,3)}
+// Los nombres viejos siguen en la planilla para los casos ya cargados, pero no se ofrecen (m.o).
+function modsVis(){return S.mods.filter(function(m){return !m.o})}
 function setMod(v){g('fMod').value=v;var m=S.mods.filter(function(x){return x.p===v})[0];
   g('fModTxt').textContent=m?nomMod(m):'Elegí el módulo';g('fModBtn').classList.toggle('vacio',!m);cambioMod()}
 function abrirHoja(){g('hojaAv').textContent=AV_FAV;pintarHoja();g('hoja').style.display='flex'}
 function cerrarHoja(){g('hoja').style.display='none'}
 function pintarHoja(){var f=favs(),v=g('fMod').value,h='';
-  function fila(m){var on=f.indexOf(m.p)>=0,i=S.mods.indexOf(m);
-    return '<div class="it'+(v===m.p?' sel':'')+'"><span onclick="elegirMod('+i+')">'+esc(nomMod(m))+'</span><button class="st'+(on?' on':'')+'" onclick="tocarFav('+i+')" aria-label="Favorito">'+(on?'&#9733;':'&#9734;')+'</button></div>'}
+  function fila(m){var on=f.indexOf(m.p)>=0,i=S.mods.indexOf(m),r=regla(m.p);
+    return '<div class="it'+(v===m.p?' sel':'')+'"><span onclick="elegirMod('+i+')">'+esc(nomMod(m))+(r?'<small class="ay">'+(r.ay?esc(r.ay)+' · ':'')+'Decreto 1424/25, pág. '+r.p+'</small>':'')+'</span><button class="st'+(on?' on':'')+'" onclick="tocarFav('+i+')" aria-label="Favorito">'+(on?'&#9733;':'&#9734;')+'</button></div>'}
   if(f.length){h+='<div class="sep">Favoritos</div>';f.forEach(function(p){h+=fila(S.mods.filter(function(m){return m.p===p})[0])});h+='<div class="sep">Todos</div>'}
-  S.mods.filter(function(m){return f.indexOf(m.p)<0}).forEach(function(m){h+=fila(m)});
+  modsVis().filter(function(m){return f.indexOf(m.p)<0}).forEach(function(m){h+=fila(m)});
   g('hojaL').innerHTML=h}
 function elegirMod(i){setMod(S.mods[i].p);cerrarHoja()}
 function tocarFav(i){var p=S.mods[i].p,f=favs(),k=f.indexOf(p);
   if(k>=0)f.splice(k,1);else if(f.length<3)f.push(p);else{g('hojaAv').textContent='Ya tenés 3 favoritos. Sacá uno para agregar otro.';return}
   ls('mq_fav_'+S.me,JSON.stringify(f));g('hojaAv').textContent=AV_FAV;pintarHoja()}
-function cambioMod(){var c=catDe(g('fMod').value);var a=g('fAyu');
+function cambioMod(){cambioPract();var c=catDe(g('fMod').value);var a=g('fAyu');
   if(c==='C'){a.value='';a.disabled=true}else a.disabled=false}
 function buscar(cb){var id=g('fId').value.replace(/[^0-9]/g,'');g('fId').value=id;if(!id){msg('fPac','Ingresá el ID.','e');return}
   run('buscarId',[S.tok,id,S.edit?S.edit.id:''],function(r){
     if(r.vencida){pedirClaveHc(function(){buscar(cb)});return}
-    S.hc=null;S.fotos=[];g('fHc').textContent='';g('fHcFotos').innerHTML='';
+    S.hc=null;S.fotos=[];avisosCarga();g('fHc').textContent='';g('fHcFotos').innerHTML='';
     if(r.dup){msg('fPac','Ese ID ya está cargado en el caso '+r.dup.id+' ('+r.dup.cirujano+', '+r.dup.estado+'). Cada tratamiento tiene un ID único: revisá el número.','e');return}
     if(r.noExiste){msg('fPac','Ese ID no existe en la HC. Revisá el número.','e');return}
     if(r.error){msg('fPac',r.error,'e');return}
-    S.hc={idhc:id,apellido:r.apellido,nombre:r.nombre,dni:r.dni,fecha:r.fecha,paci:r.paci};
+    S.hc={idhc:id,apellido:r.apellido,nombre:r.nombre,dni:r.dni,fecha:r.fecha,paci:r.paci,nac:r.nac||''};avisosCarga();
     g('fPac').innerHTML='<div class="pac"><b>'+esc(r.apellido)+' '+esc(r.nombre)+'</b><div class="chico">DNI '+dniF(r.dni)+' · Tratamiento del '+fd(r.fecha)+' '+esc(r.hora||'')+'</div><div id="fCheq"></div></div><div id="fCheqA"></div>';
     cargarFotosHc();revisarHc();
     cb&&cb()})}
@@ -404,14 +416,14 @@ function guardar(accion,fpres){var e=validar(accion==='ENVIAR');if(e){msg('fMsg'
     if(g('fRx').files[0]&&!a.rx){cargando(false);msg('fMsg','No se pudo leer la foto de la RX. Volvé a elegirla.','e');return}
     if(a.imgs.filter(function(x){return x}).length<Math.min(3,g('fImg').files.length)){cargando(false);msg('fMsg','No se pudo leer una de las imágenes extra. Volvé a elegirlas.','e');return}
     if(g('fCons').files[0]&&!a.cons){cargando(false);msg('fMsg','No se pudo leer la foto del consentimiento. Volvé a elegirla.','e');return}
-    run('guardarCaso',[S.tok,d],function(r){limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+avCheq(r.cheq)+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+r.consHc+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce||avCheq(r.cheq)?'a':'o');recargar()},
+    run('guardarCaso',[S.tok,d],function(r){guardarPre(r.id);limpiar();var ce=r.consHc&&!/^HC /.test(r.consHc);msg('fMsg','Caso '+r.id+' '+(r.estado==='ENVIADO'?'enviado a auditoría.':'guardado para enviar después.')+avCheq(r.cheq)+(r.consHc?(ce?' Atención: el consentimiento quedó guardado pero no se pudo subir a la HC ('+r.consHc+'). Avisale a un jefe.':' Consentimiento subido a la HC.'):''),ce||avCheq(r.cheq)?'a':'o');recargar()},
       function(err){msg('fMsg',err.message,'e')},'Subiendo el caso...')})}
-function limpiar(){S.edit=null;S.hc=null;S.fotos=[];['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';g('fAsi').value='';setMod('');
+function limpiar(){S.edit=null;S.hc=null;S.fotos=[];g('fDx').value='';g('fPz').value='';['fId','fCom'].forEach(function(i){g(i).value=''});g('fAyu').value='';g('fAsi').value='';setMod('');
   g('fRx').value='';g('fImg').value='';g('fCons').value='';g('fConsAct').textContent='Al enviar el caso se sube a la HC del paciente (Archivos > HC escaneada).';vistaPrevia();g('fRxAct').textContent='';g('fPac').innerHTML='';g('fHc').textContent='';g('fHcFotos').innerHTML='';
   g('fTit').textContent='Nuevo caso';g('fCancel').classList.add('oculto')}
 function editar(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c)return;limpiar();S.edit=c;tab('N');
   g('fTit').textContent=(c.estado==='DESAPROBADO'?'Corregir caso ':'Editar borrador ')+c.id;g('fCancel').classList.remove('oculto');
-  g('fId').value=c.idhc;g('fAyu').value=c.ayudante;g('fAsi').value=c.asistente||'';setMod(c.modulo);g('fCom').value=c.comentarios;
+  g('fId').value=c.idhc;g('fAyu').value=c.ayudante;g('fAsi').value=c.asistente||'';setMod(c.modulo);ponerPre(leerPre(c.id));g('fCom').value=c.comentarios;
   if(c.tieneRx)g('fRxAct').textContent='Ya tiene RX cargada. Elegí o subí otra solo si querés reemplazarla.';
   if(c.tieneCons)g('fConsAct').textContent=c.consHcOk?'El consentimiento ya está subido a la HC.':'Ya tiene consentimiento cargado. Subí otro solo si querés reemplazarlo.';
   if(c.estado==='DESAPROBADO'&&c.motivo)msg('fMsg','Motivo del jefe: '+c.motivo,'e');
@@ -491,7 +503,7 @@ function pintarTodos(){var f=g('tFil').value;var l=S.casos.filter(function(c){re
   g('tLista').innerHTML=l.length?l.map(function(c){return tarjeta(c,'T')}).join(''):'<div class="card chico">No hay casos.</div>'}
 function enviarB(id){var c=S.casos.filter(function(x){return x.id===id})[0];if(!c.apellido){editar(id);msg('fMsg','Antes de enviar, tocá "Buscar" para traer los datos desde la HC.','a');return}
   if(!c.tieneRx){editar(id);msg('fMsg','Antes de enviar falta la RX: elegí una foto de la HC o subila desde el celular.','a');return}pedirEnvio(c)}
-function eliminarB(id){if(!confirm('¿Eliminar el borrador '+id+'? No se puede deshacer.'))return;run('eliminarBorrador',[S.tok,id],function(){recargar(function(){pintarResumen();pintarCasos()})})}
+function eliminarB(id){if(!confirm('¿Eliminar el borrador '+id+'? No se puede deshacer.'))return;run('eliminarBorrador',[S.tok,id],function(){ls(clavePre(id),null);recargar(function(){pintarResumen();pintarCasos()})})}
 function noPart(id){if(!confirm('¿Confirmás que no participaste como ayudante en este caso? Se avisa al cirujano y a los jefes.'))return;
   run('noParticipe',[S.tok,id],function(){recargar(pintarCasos)})}
 function verRx(id){run('verImagen',[S.tok,id,0],function(u){modal('<img class="vista" src="'+u+'"><button class="b" onclick="cerrarModal()">Cerrar</button>')})}
