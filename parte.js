@@ -65,6 +65,8 @@ PMOD['TERCEROS MOLARES RETENIDOS CON RETENCION DE MUCOSA']=['80.09.00 80.59.00',
 PMOD['SUTURA DE ENCIA']=['03.07.06 80.59.00','S01.5',TXT.her];
 PMOD['BIOPSIA O SUTURA DE PALADAR']=['80.03.00 80.59.00','D10.3 S01.5',[['biopsia',PMOD['BIOPSIA DE ENCIA'][2]],['sutura',TXT.her]]];
 PMOD['INCISION Y DRENAJE DE PALADAR, ABSCESO']=['80.06.00','K04.7 K04.6 K12.2',TXT.dren];
+// Anestésicos locales del desplegable: el primero viene elegido.
+var DROGAS=['Carticaína 4% c/ adrenalina 1:100.000','Lidocaína 2% c/ adrenalina','Mepivacaína 3% sin vasoconstrictor'];
 var LUGAR='Sillón odontológico, área de procedimientos';
 var P={c:null,sucio:false,meds:1}; // caso abierto
 
@@ -111,7 +113,7 @@ function abrirParte(id){var c=casoP(id);if(!c)return;P.c=c;P.sucio=false;
    '<div class="sec">Prácticas realizadas</div><div class="chico">'+(sug.length?'Sugeridas para este módulo. Marcá las que hiciste y la cantidad.':'Marcá las que hiciste y la cantidad.')+'</div><div id="g_prac">'+sug.map(pracP).join('')+
    '<details id="pOtras"'+(sug.length?'':' open')+'><summary>'+(sug.length?'Otras prácticas':'Prácticas')+'</summary>'+resto.map(pracP).join('')+'</details></div>'+
    '<div class="sec">Anestesia local</div><label>Técnica (podés marcar varias)</label>'+chP('tec',['Infiltrativa','Troncular','Tópica','Sin anestesia'],1)+
-   '<div id="pAne">'+inP('dro','Droga','placeholder="Droga y concentración"')+inP('car','Cartuchos','inputmode="decimal"')+'</div>'+
+   '<div id="pAne">'+'<label for="p_dro">Droga</label><select id="p_dro">'+DROGAS.concat('Otra').map(function(d){return '<option>'+d+'</option>'}).join('')+'</select>'+otroP('droC','Escribí la droga y la concentración')+inP('car','Cartuchos','inputmode="decimal"')+'</div>'+
    '<div class="sec">Hallazgos</div><textarea id="p_hal" aria-label="Hallazgos" maxlength="600" placeholder="Qué se encontró"></textarea>'+
    '<div class="sec">Descripción</div><textarea id="p_des" aria-label="Descripción del procedimiento" maxlength="1500" style="min-height:120px" placeholder="Qué se hizo"></textarea>'+
    mods.map(function(x,i){return '<button type="button" class="b b2" id="pMod'+(i||'')+'">Usar texto modelo'+(x[0]?' de '+x[0]:'')+' y corregirlo</button>'}).join('')+
@@ -140,13 +142,14 @@ function cambioParte(ev){var t=ev.target;if(t.id==='p_des')g('p_rev').checked=fa
   if(solo&&t.checked)[].forEach.call(document.getElementsByName(t.name),function(x){if(x!==t&&(t.value===solo||x.value===solo))x.checked=false});condParte()}
 function valP(n){return [].filter.call(document.getElementsByName('p_'+n),function(x){return x.checked}).map(function(x){return x.value})}
 function condParte(){function v(i,b){g(i).classList.toggle('oculto',!b)}
-  v('p_aleC',valP('ale')[0]==='Sí');v('p_rieC',valP('rie').indexOf('Otro')>=0);v('p_comC',valP('com')[0]==='Sí');v('p_dxC',g('p_dx').value==='Otro');v('pAne',valP('tec')[0]!=='Sin anestesia');v('pMen',menorP(g('p_edad').value));v('pMeds',!g('p_smed').checked);
+  v('p_aleC',valP('ale')[0]==='Sí');v('p_rieC',valP('rie').indexOf('Otro')>=0);v('p_comC',valP('com')[0]==='Sí');v('p_dxC',g('p_dx').value==='Otro');v('p_droC',g('p_dro').value==='Otra');v('pAne',valP('tec')[0]!=='Sin anestesia');v('pMen',menorP(g('p_edad').value));v('pMeds',!g('p_smed').checked);
   pintarAvisos('pAv',avisosDe({mod:P.c.modulo,anios:aniosTxt(g('p_edad').value),dx:g('p_dx').value}))}
-var CAMPOS=['mat','edad','peso','adN','adD','adV','hal','os','plan','aleC','rieC','hi','hf','pieza','dx','dxC','dro','car','des','comC','ctl'],MARCAS=['smed','sexo','ale','rie','lug','con','ana','bac','tec','sut','hem','com','ind'];
+var CAMPOS=['mat','edad','peso','adN','adD','adV','hal','os','plan','aleC','rieC','hi','hf','pieza','dx','dxC','dro','droC','car','des','comC','ctl'],MARCAS=['smed','sexo','ale','rie','lug','con','ana','bac','tec','sut','hem','com','ind'];
 function sacarParte(){var o={v:2};CAMPOS.forEach(function(k){o[k]=g('p_'+k).value.trim()});MARCAS.forEach(function(k){o[k]=valP(k)});
   if(!menorP(o.edad))o.peso=o.adN=o.adD=o.adV='';o.meds=o.smed.length?[]:filasMed().filter(function(r){return r.some(Boolean)});
   o.prac=valP('prac').map(function(c){return [c,Math.max(1,Math.min(32,parseInt(g('p_n'+c.replace(/\./g,'')).value,10)||1))]});return o}
-function ponerParte(o){CAMPOS.forEach(function(k){if(o[k]!=null)g('p_'+k).value=o[k]});
+function ponerParte(o){if(o.dro&&o.dro!=='Otra'&&DROGAS.indexOf(o.dro)<0){o.droC=o.dro;o.dro='Otra'}if(!o.dro)o.dro=DROGAS[0];
+  CAMPOS.forEach(function(k){if(o[k]!=null)g('p_'+k).value=o[k]});
   MARCAS.forEach(function(k){[].forEach.call(document.getElementsByName('p_'+k),function(x){x.checked=(o[k]||[]).indexOf(x.value)>=0})});
   (o.meds||(o.med?[[o.med,'','','']]:[])).forEach(function(r,i){if(i>=P.meds)masMed();MEDS.forEach(function(k,j){g('p_'+k+i).value=r[j]||''})});
   (o.prac||[]).forEach(function(p){var i=p[0].replace(/\./g,''),x=g('p_c'+i);if(!x)return;x.checked=true;g('p_n'+i).value=p[1];if(x.closest('details'))g('pOtras').open=true})}
@@ -176,7 +179,7 @@ function terminarParte(){[].forEach.call(document.querySelectorAll('#pP .mal'),f
   [['ale','alergias'],['rie','riesgo'],['lug','confirmar el lugar'],['con','consentimiento'],['tec','técnica de anestesia'],['com','complicaciones']].forEach(function(x){if(!o[x[0]].length)mal('g_'+x[0],x[1])});
   if(!o.prac.length)mal('g_prac','al menos una práctica');
   if(o.ale[0]==='Sí'&&!o.aleC)mal('p_aleC','a qué es alérgico');if(o.rie.indexOf('Otro')>=0&&!o.rieC)mal('p_rieC','cuál es el otro riesgo');
-  if(o.com[0]==='Sí'&&!o.comC)mal('p_comC','cuál fue la complicación');if(o.dx==='Otro'&&!o.dxC)mal('p_dxC','cuál es el diagnóstico');
+  if(o.com[0]==='Sí'&&!o.comC)mal('p_comC','cuál fue la complicación');if(o.tec.length&&o.tec[0]!=='Sin anestesia'&&o.dro==='Otra'&&!o.droC)mal('p_droC','cuál es la droga');if(o.dx==='Otro'&&!o.dxC)mal('p_dxC','cuál es el diagnóstico');
   if(o.hi&&o.hf&&o.hf<=o.hi&&!(o.hi>='20:00'&&o.hf<='08:00'))mal('p_hf','una hora de fin posterior a la de inicio');
   if(!o.smed.length)filasMed().forEach(function(r,i){var n=r.filter(Boolean).length;if(n===4||i&&!n)return;
     MEDS.forEach(function(k,j){if(!r[j])mal('p_'+k+i,'')});falta=falta.filter(Boolean);falta.push(n?'completar el medicamento '+(i+1):'la medicación, o marcar que no se indicó')});
@@ -194,7 +197,7 @@ function hojaParte(c,o){function j(k){return o[k].join(', ')||'-'}function mas(k
    {t:'Datos de la intervención',i:[['Fecha',fd(c.fecha)],['Centro',S.cfg.sede],['Inicio',o.hi],['Fin',o.hf],['Lugar',j('lug'),1],['Pieza o zona',o.pieza],['Diagnóstico',o.dx==='Otro'?o.dxC:o.dx,1],['Módulo',c.modulo,1]]
       .concat(o.prac.map(function(p,n){return [n?'':'Prácticas',p[0]+' '+(PRACT[p[0]]||'')+' (cantidad '+p[1]+')',1]}),[['RX',c.tieneRx?'Sí':'No'],['Consentimiento firmado',j('con')],['Anatomía patológica',j('ana')],['Bacteriología',j('bac')]])},
    {t:'Equipo',i:[['Cirujano',c.cirujano],['Matrícula',o.mat],['Ayudante',ayuParte(c)]].concat(c.asistente?[['Asistente dental',c.asistente]]:[])},
-   {t:'Anestesia local',i:[['Técnica',j('tec')]].concat(sin?[]:[['Droga',o.dro||'-'],['Cartuchos',o.car||'-']])},
+   {t:'Anestesia local',i:[['Técnica',j('tec')]].concat(sin?[]:[['Droga',o.dro==='Otra'?o.droC:o.dro],['Cartuchos',o.car||'-']])},
    {t:'Hallazgos',i:lineasP(o.hal)},
    {t:'Descripción del procedimiento',i:lineasP(o.des).concat([['Sutura',j('sut')],['Hemostasia',j('hem')],['Complicaciones',mas('com','comC')]])},
    {t:'Indicaciones y control',i:[['Indicaciones por escrito',j('ind')],['Control',o.ctl?fd(o.ctl):'-']]},
